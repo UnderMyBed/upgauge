@@ -2783,7 +2783,7 @@ served build renders the SVG per request on a `force-dynamic` page. `serverExter
 was left at its existing two DuckDB entries. Recorded because the same component is mounted
 on three more pages and should not re-litigate this.
 
-The one thing that *was* required is a types-only dev dependency. jsdom 29 ships no
+The one thing that *was* required is a types-only dev dependency. jsdom ships no
 declarations, and `next build` runs `tsc` after a successful compile, so the build fails
 *after* reporting `✓ Compiled successfully`:
 
@@ -2796,12 +2796,12 @@ Type error: Could not find a declaration file for module 'jsdom'.
 `@types/jsdom` in `devDependencies` fixes it; `jsdom` itself is a production dependency
 because it runs at request time.
 
-**The two are a major version apart — `jsdom@^29` against `@types/jsdom@^28` — and that cannot
-currently be fixed by bumping.** Checked against the registry on 2026-07-31: DefinitelyTyped's
-newest published `@types/jsdom` is **28.0.3**, which is also its `latest` tag; there is no 29.
-So the skew is recorded rather than closed. Exposure is minimal and deliberately kept that way:
+**The two can sit a major version apart — `jsdom@^31` against `@types/jsdom@^30` — because
+DefinitelyTyped publishes after jsdom does.** Exposure is minimal and deliberately kept that way:
 `svg.ts` uses exactly `JSDOM` and `.window.document`, and nothing else in the app imports jsdom
-at all. Bump the day 29 ships.
+at all. **A jsdom major is checked by comparing served `<svg>` bytes between the two builds**, since
+the serializer is on the production render path: 30.1.1 and 31.2.0 emit identical markup across
+the entity pages, `/watch` and `/explore`.
 
 **`var()` colour tokens survive into the served SVG**, so `globals.css` stays the single
 source for the ramp and no hex fallback is needed. Verified on a served build in *both*
