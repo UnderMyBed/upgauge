@@ -187,7 +187,7 @@ export async function AircraftView({
     // draw ONE band, since the page IS one aircraft type. Stacked by operating carrier the
     // ramp isolates CONFIGURATION choice from FLEET choice -- something /route cannot
     // separate -- and it still encodes something real (measured over the full window drawn
-    // below: F9 fits 230.0 seats into the A321 to B6's 175.9, a 31% spread on identical
+    // below: F9 fits 230.0 seats into the A321 to UA's 150.0, a 53% spread on identical
     // metal).
     fetchAircraftMix(filters, EARLIEST_MONTH, asOf, BY_CARRIER),
     // `/carrier?type=` and `/aircraft?carrier=` are ONE view entered from two sides -- same
@@ -217,7 +217,7 @@ export async function AircraftView({
    *  fleet-shading group, which would then explain a ramp the reader cannot see. Read from the
    *  chart's own predicate, never re-derived here. */
   const chartDrawn = mixChartDraws(mix);
-  // The range the chart can DRAW, which is not the range it was fetched over -- 39 of the 112
+  // The range the chart can DRAW, which is not the range it was fetched over -- 43 of the 113
   // fact-present types last filed before the current trailing-12 window (measured), so naming
   // the requested window here would put "2015-01 → 2026-04" over a chart that stops in 2023.
   // Months are zero-padded YYYY-MM, so lexical min/max IS chronological.

@@ -21,7 +21,7 @@ export function aircraftSlugFromPath(pathname: string): string | null {
 /** `short_name` -> the URL slug. THE TRANSFORM, and the reason this module exists.
  *
  * The slug is NEVER the BTS `code`: 612 is the 737-700, not the A321, and nobody pastes
- * `/aircraft/614`. But `short_name` is not a path segment either -- 15 of the 112 fact-present
+ * `/aircraft/614`. But `short_name` is not a path segment either -- 15 of the 113 fact-present
  * names carry a `/` or a space ('A320-1/2', 'MAX 8', 'FLT/AMPH', 'B767-3/R'), and
  * `/aircraft/A320-1/2` parses as TWO segments, so it can never match a single dynamic segment.
  * Matching `upper(short_name)` directly 404s all 15, including a band on the JFK-LAX chart.
@@ -31,12 +31,12 @@ export function aircraftSlugFromPath(pathname: string): string | null {
  * 'A321/LR' (this module's original worked example, and the design spec's) until the
  * 20260807 refresh made it 'A321nXLR', which carries no separator at all. The mechanism is
  * unaffected -- 15 names still need it -- but every fixture that used A321/LR to exercise it
- * had to move to 'A320-1/2', the highest-traffic separator-bearing type (987 M seats over the
+ * had to move to 'A320-1/2', the highest-traffic separator-bearing type (1,014 M seats over the
  * full window, vs the 71,640 of B767-2/R, which stopped filing in 2020). Pick a replacement
  * fixture on traffic AND on still-filing, not on how well it reads.
  *
  * Both characters become `-`, and the result is uppercased. Measured over the live catalog:
- * injective across all 112 fact-present types (111 distinct slugs; the single repeat is CE-180
+ * injective across all 113 fact-present types (112 distinct slugs; the single repeat is CE-180
  * colliding with ITSELF, two BTS codes sharing one short name -- not two names flattened
  * together). That zero is a property of TODAY'S DATA, not of the scheme: the transform maps two
  * characters onto one that already occurs in names like B737-8, so a future refresh could
@@ -51,7 +51,7 @@ export function slugFor(shortName: string): string {
  *
  * The candidate set below is 3^n, so an unbounded expansion turns
  * `/aircraft/-------------------` into a request to bind 3^19 parameters. The measured maximum
- * over all 111 fact-present slugs is 2 (10 slugs have two, 64 have one, 37 have none), so 4 is
+ * over all 112 fact-present slugs is 2 (10 slugs have two, 64 have one, 38 have none), so 4 is
  * twice the real world and still finite -- 81 candidates in the worst accepted case. The
  * catalog test pins the measurement, so a BTS refresh that ships a five-separator type fails a
  * test rather than a page. */

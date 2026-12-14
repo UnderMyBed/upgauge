@@ -141,7 +141,7 @@ describe("rawRowsPermalink", () => {
 describe("routeCellHref", () => {
   it("links to the CODE-alphabetical canonical URL, not the displayed id order", () => {
     // THE trap. A watch row carries route_key_low/high in AIRPORT-ID order, but /route/<pair>
-    // is canonicalised alphabetically BY CODE, and the two disagree for 29 of 5,605
+    // is canonicalised alphabetically BY CODE, and the two disagree for 29 of 5,663
     // cross-airport mart rows. UA EWR-DJT is the measured fixture: EWR holds the lower
     // airport_id but sorts AFTER DJT alphabetically.
     //
@@ -149,10 +149,10 @@ describe("routeCellHref", () => {
     // XP USA-LAL, which the rate floor no longer admits to mart_route_health -- a pair that no
     // longer reaches a watch cell cannot demonstrate a bug in how watch cells are linked, and
     // would have passed against the very bug it exists to catch. EWR-DJT is the largest
-    // disagreeing pair on the current warehouse (917,310 t12 seats).
+    // disagreeing pair on the current warehouse (926,074 t12 seats).
     //
     // A JFK-LAX-shaped fixture CANNOT fail this way, which is why this test names a
-    // disagreeing pair. No preset's top 25 contains one (the earliest is rank 62, on Empty
+    // disagreeing pair. No preset's top 25 contains one (the earliest is rank 88, on Empty
     // Planes), so smoke cannot cover this -- only this unit test can.
     expect(routeCellHref("EWR", "DJT")).toBe("/route/DJT-EWR");
     expect(routeCellHref("JFK", "LAX")).toBe("/route/JFK-LAX");
@@ -320,7 +320,7 @@ describe("preset ORDER BY", () => {
   });
 });
 
-// Any limit above mart_route_health's 5,675 rows returns a preset's whole qualifying set, so
+// Any limit above mart_route_health's 5,668 rows returns a preset's whole qualifying set, so
 // this is not a window a warehouse refresh can slide a tie group out of.
 const WHOLE_QUALIFYING_SET = 100_000;
 
@@ -352,18 +352,16 @@ function tieRuns(rows: WatchRow[], ranked: string): WatchRow[][] {
 // data ties gets a case, and one whose data does not is covered by the ORDER BY property tests
 // above alone.
 //
-// empty-planes' tie is INCIDENTAL: two carrier-route pairs whose trailing-12 load factors both
-// reduce to exactly 27/31, which is arithmetic coincidence, not a property of lf_t12. A refresh
-// can remove it, and when one does, that case fails loudly on the runs.length guard below. The
-// fix then is to delete the case and leave the ORDER BY property tests as its cover -- never to
-// weaken the guard, which is what keeps every case here from passing over nothing.
+// empty-planes has no case: no two of its qualifying rows share an lf_t12, and a tie there is
+// arithmetic coincidence rather than a property of the measure. When any preset below loses its
+// tie the runs.length guard fails loudly, and the fix is to delete that case -- never to weaken
+// the guard, which is what keeps every case here from passing over nothing.
 describe("runPreset ties (real database)", () => {
   it.each([
     { name: "gauge upgauging", slug: "gauge", direction: "desc", ranked: "gauge_delta" },
     { name: "gauge downgauging", slug: "gauge", direction: "asc", ranked: "gauge_delta" },
     { name: "new-routes", slug: "new-routes", direction: "desc", ranked: "t12_seats" },
     { name: "death-watch", slug: "death-watch", direction: "asc", ranked: "health_score" },
-    { name: "empty-planes", slug: "empty-planes", direction: "asc", ranked: "lf_t12" },
   ] as const)("$name: tied rows come back in ascending grain order", async ({
     slug,
     direction,

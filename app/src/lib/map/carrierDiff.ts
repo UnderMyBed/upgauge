@@ -58,14 +58,15 @@ export function diffPanelTitle(carrierCode: string, category: DiffCategory): str
  * `quarantinedRoutes` sits HERE and not on a panel because it is a CARRIER-WIDE quantity: a route
  * excluded because the window deciding it was wholly quarantined has no category -- that is what
  * being excluded means -- so there is no panel it belongs to. Putting it on each panel, which an
- * earlier revision did to satisfy `SegmentMapInput`'s required field, stated 8V's same 16 routes
- * three times over, and a reader summing the small multiple got 48. Each panel now carries 0,
+ * earlier revision did to satisfy `SegmentMapInput`'s required field, states 8V's same 22 routes
+ * three times over, and a reader summing the small multiple gets 66. Each panel now carries 0,
  * which is true of it (`quarantinedNote` renders nothing at 0), and the real count is stated once
  * by whatever renders the section.
  *
  * `panels` is 0-to-3 entries in `DIFF_CATEGORIES` order; `quarantinedRoutes` is meaningful even
- * when `panels` is empty, which is the whole reason this is a record rather than an array. F4
- * (21615) is exactly that carrier: 3 undrawable carrier-routes and no drawable arc at all. */
+ * when `panels` is empty, which is the whole reason this is a record rather than an array. No
+ * carrier on this warehouse is in that state, and F4 (21615) is one arc from it: 3 undrawable
+ * carrier-routes beside a single downgauged one. */
 export interface CarrierDiffResult {
   panels: CarrierDiff[];
   quarantinedRoutes: number;
@@ -169,9 +170,9 @@ function toSegment(row: DiffRow): SegmentDatum {
  * as one `SegmentMapInput` per category.
  *
  * EVERY ROW IS A CARRIER-ROUTE PAIR, NEVER A ROUTE, and the copy rendering these panels has to say
- * so: 3,770 of 6,260 dropped carrier-routes (60.2%) had a DIFFERENT carrier flying the same pair
- * inside the trailing window, and 4,447 of 8,129 added ones (54.7%) had one inside the prior
- * window. "Added" is re-entry, not first appearance -- 4,549 of 8,129 (56.0%) had filed that pair
+ * so: 3,909 of 6,732 dropped carrier-routes (58.1%) had a DIFFERENT carrier flying the same pair
+ * inside the trailing window, and 4,561 of 8,115 added ones (56.2%) had one inside the prior
+ * window. "Added" is re-entry, not first appearance -- 4,560 of 8,115 (56.2%) had filed that pair
  * before the prior window. `map_carrier_diff.sql`'s header states each of these with the exact
  * predicate that produced it; take page copy from there, not from issue #109, whose per-carrier
  * table has the dropped and added labels swapped.
@@ -179,13 +180,13 @@ function toSegment(row: DiffRow): SegmentDatum {
  * THE PANELS DO NOT SHARE A RANKING KEY. Added and dropped rank on seats, because seats is the
  * magnitude of what those labels claim. Downgauged ranks on the FALL IN GAUGE, because seats is
  * orthogonal to what that label claims -- ranking it by seats drew the smallest downgauges and
- * cut the largest. #110's disclosure for that panel must name its key: "400 of 570" alone reads
+ * cut the largest. #110's disclosure for that panel must name its key: "400 of 589" alone reads
  * as the largest 400 routes, which is not what the cut selects.
  *
  * ONLY NON-EMPTY CATEGORIES ARE RETURNED, so this is a 0-to-3 length array in
  * `DIFF_CATEGORIES` order. That is `fetchAirportNetwork`'s rule -- no panel rather than an empty
- * panel -- and it is live, not theoretical: 24 of the 66 carriers with any change at all have at
- * least one empty category, and ZW has 86 dropped, 0 added and 0 downgauged. A caller rendering a
+ * panel -- and it is live, not theoretical: 30 of the 68 carriers with any change at all have at
+ * least one empty category, and ZW has 71 dropped, 0 added and 0 downgauged. A caller rendering a
  * fixed three-panel layout must handle a missing category.
  *
  * `asOf` is checked, not used to compute: the windows are derived inside the SQL from
@@ -196,9 +197,9 @@ function toSegment(row: DiffRow): SegmentDatum {
  *
  * THAT GUARD IS UNCONDITIONAL, which it was not until the query grew its anchor row. The month
  * is now read off a row that always exists rather than off an arc, so it is checked for every
- * carrier -- including the 48 of 114 codes `sitemap_carriers.sql` emits that have no drawable arc
+ * carrier -- including the 46 of 114 codes `sitemap_carriers.sql` emits that have no drawable arc
  * at all. Two earlier revisions justified skipping those: one on a cost that was never real
- * ("a second query on the majority of carrier pages" -- 48 of 114 is 42%), one on the sound but
+ * ("a second query on the majority of carrier pages" -- 46 of 114 is 40%), one on the sound but
  * narrower ground that a carrier with no panel renders no window line. Neither is needed now, and
  * the residual they left open -- a caller asking for a window this query does not serve being
  * told `[]` rather than refused -- is closed.
@@ -258,8 +259,8 @@ export function toPanels(rows: DiffRow[], cap: number = NETWORK_ARC_CAP): Carrie
   // Grouped in arrival order, which the query has already sorted by each category's OWN ranking
   // key with a total-order tiebreak -- seats for added and dropped, GAUGE FALL for downgauged.
   // So `segments[0]` is the largest of whatever that panel ranks on, which on a downgauged panel
-  // is NOT the heaviest arc: OO leads with ATW-SBN at 200 seats over 4 departures, while its
-  // widest drawn arc carries 368,207 -- three orders of magnitude more. (ATW-SBN's 50 is its seats
+  // is NOT the heaviest arc: OO leads with CAK-MKE at 150 seats over 3 departures, while its
+  // widest drawn arc carries 377,492 -- three orders of magnitude more. (CAK-MKE's 50 is its seats
   // PER DEPARTURE, the unit the fall is measured in, not a seat count: anything writing "the
   // biggest" about a panel must name which quantity.) `segmentMap.ts`'s `segmentOrder` still
   // imposes its own thinnest-first stroke order downstream; this order is the ranking, not the

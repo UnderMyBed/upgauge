@@ -196,8 +196,8 @@ Store both directional (`PDX→AUS`) and undirected (`AUS-PDX`) keys. The undire
 the two airport IDs sorted, so it is stable regardless of filing order.
 
 **A route filter must not become `origin IN (a,b) AND dest IN (a,b)`.** That form also
-matches same-airport filings (`a→a`, `b→b`), and those are not a curiosity: **13,278 of them
-exist across 532 airports** — full window (2015-01 → 2026-06), *including* quarantined rows,
+matches same-airport filings (`a→a`, `b→b`), and those are not a curiosity: **14,213 of them
+exist across 536 airports** — full window (2015-01 → 2026-09), *including* quarantined rows,
 which is the right pair of qualifiers here because a filter matches a row whether or not that
 row's measures are counted. See the table below for the other three answers. Measured on
 JFK–LAX over 2025-05 → 2026-04:
@@ -221,24 +221,24 @@ airport rather than about a route (`/airport/<code>`), where the query is
 halves.
 
 **Every count of these rows must name its window AND whether quarantined rows are in it.**
-There are four true answers and they differ by up to 4x, so an unlabelled one is not evidence —
+There are four true answers and they differ by more than 4x, so an unlabelled one is not evidence —
 it is a number the next milestone will pin an acceptance criterion to. Measured against
-`upgauge.duckdb` at `DATA AS OF 2026-06`:
+`upgauge.duckdb` at `DATA AS OF 2026-09`:
 
 | Window | Quarantined | Rows | Airports | Seats |
 |---|---|---|---|---|
-| trailing 12 (2025-07 → 2026-06) | excluded | 3,167 | 354 | 595,807 |
-| trailing 12 (2025-07 → 2026-06) | **included** | **3,172** | **354** | **595,807** |
-| full window (2015-01 → 2026-06) | excluded | 13,235 | 532 | 1,986,021 |
-| full window (2015-01 → 2026-06) | **included** | **13,278** | **532** | **1,986,252** |
+| trailing 12 (2025-10 → 2026-09) | excluded | 3,275 | 360 | 601,515 |
+| trailing 12 (2025-10 → 2026-09) | **included** | **3,281** | **360** | **601,515** |
+| full window (2015-01 → 2026-09) | excluded | 14,169 | 536 | 2,151,869 |
+| full window (2015-01 → 2026-09) | **included** | **14,213** | **536** | **2,152,100** |
 
 The bolded rows are the ones quoted elsewhere in this repo, because the question everywhere else
 is *which rows a filter matches* — quarantine changes what a row **contributes**, never whether
-it is **matched**. Quoting the trailing-12 excluding-quarantined triple (3,167 / 354 /
-595,807) and labelling it only "in-window" is how one claim comes to have two spellings.
+it is **matched**. Quoting the trailing-12 excluding-quarantined triple (3,275 / 360 /
+601,515) and labelling it only "in-window" is how one claim comes to have two spellings.
 
-At SEA the trailing-12 overlap is 17 rows carrying 12,015 seats and 163 departures, enough to
-move its seat total from 53,343,024 to 53,355,039 if the two halves are simply added.
+At SEA the trailing-12 overlap is 15 rows carrying 11,805 seats and 159 departures, enough to
+move its seat total from 53,453,605 to 53,465,410 if the two halves are simply added.
 **`endpoint_airport_id` is a first-class filter for exactly this** (`filter_mode = 'either'`,
 `app/src/lib/pivot/render.ts` / `pipeline/pivot.py`), compiling to `origin = X OR dest = X`, so
 `/airport` runs ONE pivot per grain (`app/src/app/airport/[code]/endpoints.ts`): SQL's own
@@ -251,31 +251,31 @@ false here.
 **A count of an airport's distinct destinations includes the airport itself unless it is
 explicitly excluded, and the two answers are both defensible — so an unlabelled one is not
 evidence.** This is the same-airport rows above surfacing as an off-by-one in a *count* rather
-than in a sum. Measured over the trailing 12 (2025-07 → 2026-06), quarantined rows excluded:
+than in a sum. Measured over the trailing 12 (2025-10 → 2026-09), quarantined rows excluded:
 
 | Airport | Distinct far-endpoints | Excluding the airport itself | Its own same-airport rows |
 |---|---:|---:|---|
-| SEA | 143 | **142** | 17 rows / 12,015 seats |
-| ORD | 275 | **274** | 53 rows / 77,795 seats |
+| SEA | 146 | **145** | 15 rows / 11,805 seats |
+| ORD | 273 | **272** | 53 rows / 83,840 seats |
 
-The bolded column is what `endpoints.ts` commits for SEA (142) and what a map of the airport's
+The bolded column is what `endpoints.ts` commits for SEA (145) and what a map of the airport's
 network can draw, since a same-airport filing has no second endpoint to draw an arc *to*: its
 great circle has zero length. The unbolded column is what the naive `count(distinct
 far_endpoint)` returns.
 
-**A fixture built on an airport with no same-airport rows cannot catch this** — but 354 of the
-1,049 fact-present airports have at least one in the trailing 12 window (the `354` in the table
+**A fixture built on an airport with no same-airport rows cannot catch this** — but 360 of the
+1,054 fact-present airports have at least one in the trailing 12 window (the `360` in the table
 above), so the population that can catch it is a third of all airports, not a curiosity. SEA and
 ORD are both in it.
 
 **Route storage order (by airport ID) and the alphabetical order a person would type
-disagree for 215 of 22,635 routes (0.95%, excluding the 532 same-airport "routes" just
+disagree for 216 of 22,947 routes (0.94%, excluding the 536 same-airport "routes" just
 above, which are not routes)** — e.g. `HPN` (12197) and `BNH` (16954): id order is
 `HPN-BNH`, but the alphabetical form — used as `/route/<pair>`'s canonical URL — is `BNH-HPN`.
 `/route/<pair>` (`app/src/lib/routePair.ts`) computes both explicitly rather than assuming one
 predicts the other: the URL is alphabetical (predictable from the two codes alone, no database
 lookup needed), the query filter is by ID (matching `route_key_low`/`route_key_high`).
-Conflating them would query the wrong route for that 0.95%, or mint a URL nobody would type.
+Conflating them would query the wrong route for that 0.94%, or mint a URL nobody would type.
 
 ## `fct_route_month` must carry `year`/`quarter`/`month` as GROUP BY keys, not `any_value()`
 
@@ -318,11 +318,11 @@ already fixes), city market ids are copied per filed row from `raw.ORIGIN_CITY_M
 `raw.DEST_CITY_MARKET_ID` — a data assumption, not a structural guarantee, since an airport
 genuinely can be reassigned between city markets over time.
 
-**Measured over the full 2015–2026 window** (1,861,880 non-quarantined
+**Measured over the full 2015–2026 window** (1,941,574 non-quarantined
 `(year_month, op_airline_id, origin_airport_id, dest_airport_id)` route-months):
 
 ```
-route_months                    1,861,880
+route_months                    1,941,574
 groups w/ >1 origin_city_market_id      0
 groups w/ >1 dest_city_market_id        0
 ```
@@ -472,9 +472,9 @@ Reasons, in precedence order:
 > | 2022 | 298,636 | 157 | 0.0526% |
 > | 2023 | 320,961 | 165 | 0.0514% |
 > | 2024 | 341,577 | 133 | 0.0389% |
-> | 2025 | 358,834 | 146 | 0.0407% |
-> | 2026 | 118,650 | 52 | 0.0438% (partial year — BTS lags a few months, see [pipeline.md](../architecture/pipeline.md)) |
-> | **Total** | **3,359,481** | **1,301** | **0.0387%** |
+> | 2025 | 358,874 | 146 | 0.0407% |
+> | 2026 | 270,579 | 132 | 0.0488% (partial year — BTS lags a few months, see [pipeline.md](../architecture/pipeline.md)) |
+> | **Total** | **3,511,450** | **1,381** | **0.0393%** |
 >
 > The rate ranges from **0.0057% (2015) to 0.1140% (2020)**. **2020 alone exceeds the 0.1%
 > ceiling** that
@@ -485,7 +485,7 @@ Reasons, in precedence order:
 >
 > **2020's elevated rate is COVID, not a data defect**: mass route suspension and collapsed load
 > factors produce more `zero_seats` and `load_factor_gt_1` filings, and the reason mix shows
-> exactly that shift — `zero_seats` 1,060, `load_factor_gt_1` 190, `missing_carrier` 51 over the
+> exactly that shift — `zero_seats` 1,133, `load_factor_gt_1` 197, `missing_carrier` 51 over the
 > full window. On `missing_carrier`'s 51, see "Rows with no carrier identity" above, which owns
 > that rule.
 
@@ -502,27 +502,29 @@ that ships, because it looks like ordinary defensive coding. A real 0 (the pair 
 genuinely carried nothing) and an untrustworthy 0 must stay distinguishable, and a consumer that
 collapses them turns an absence of evidence into a positive claim.
 
-**The claim is not merely unsupported — it is contradicted.** Measured 2026-09-16 against
-`upgauge.duckdb` at `max(year_month) = 2026-06`, over the trailing 12 (`2025-07 … 2026-06`) at
+**The claim is not merely unsupported — it is contradicted.** Measured against
+`upgauge.duckdb` at `max(year_month) = 2026-09`, over the trailing 12 (`2025-10 … 2026-09`) at
 route grain:
 
 | | |
 |---|---:|
-| distinct undirected route pairs in the window | 10,966 |
-| pairs whose `seats` sum is NULL | **12** |
-| of those, NULL in **all three** of seats / passengers / departures | **12** |
+| distinct undirected route pairs in the window | 10,994 |
+| pairs whose `seats` sum is NULL | **15** |
+| of those, NULL in **all three** of seats / passengers / departures | **15** |
 | of those, **partially** NULL | **0** |
 | of those, same-airport | 0 |
 
-`AET–AIN` · `AET–OTZ` · `ARC–CXF` · `BTI–VEE` · `BTT–UMT` · `CIK–SCC` · `GAL–OQZ` · `HSL–JZM` ·
-`HUS–RLU` · `KAL–TAL` · `KBC–WBQ` · `OBU–TAL`
+`AET–AIN` · `AET–OTZ` · `AET–RLU` · `AIN–LNI` · `ARC–CIK` · `ARC–CXF` · `ATK–BTT` · `BFI–RDM` ·
+`BTI–VEE` · `CIK–SCC` · `DCK–HUS` · `ESD–RNT` · `KBC–WBQ` · `NUI–PIZ` · `OBU–TAL`
 
-Every one of the 12 was quarantined `zero_seats` — a passenger aircraft that **performed a
-departure and filed a seat count of zero** (`departures_performed = 1` on all 12). **They flew.**
-So a consumer rendering these as "0 departures" is not describing an unknown; it is stating the
-opposite of what the filing says. Over this window all 12 are `8V` (Wright Air Service), but the
-class is not carrier-specific — `zero_seats` quarantines span `EM`, `3M`, `SEB`, `AA`, `5V` and
-others across the full window.
+Every one of the 15 **performed at least one departure. They flew.** So a consumer rendering these
+as "0 departures" is not describing an unknown; it is stating the opposite of what the filing says.
+14 were quarantined `zero_seats` — a passenger aircraft that flew and filed a seat count of zero.
+The fifteenth, `ESD–RNT`, is `load_factor_gt_1`: 10 passengers on 9 filed seats, so there "0 seats"
+contradicts the filing too. **Neither the carrier nor the reason is a constant of the class.** 13 of
+the 15 are `8V` (Wright Air Service), `BFI–RDM` is `X4` (Air Excursions) and `ESD–RNT` is `M5`
+(Kenmore Air Harbor); across the full window `zero_seats` quarantines span `EM`, `3M`, `SEB`, `AA`,
+`5V` and others.
 
 **Zero partially-NULL groups is what lets a consumer assert one-null-means-all-null.** The three
 measures carry the identical FILTER, so they go NULL together or not at all. That is an assertion
@@ -531,18 +533,18 @@ others, the mismatch surfaces as a stack trace instead of a silently wrong figur
 
 **A same-airport filing is not a route pair, whatever its quarantine state**, so it belongs to
 neither the drawable set nor the quarantined count. Eight airports in the window carry both
-kinds — a wholly-quarantined route pair AND a same-airport filing of their own (`ARC`, `BTT`,
-`CXF`, `GAL`, `HSL`, `OTZ`, `SCC`, `VEE` — `VEE` carries `BTI–VEE` and `VEE–VEE`) — and each is a
+kinds — a wholly-quarantined route pair AND a same-airport filing of their own (`ATK`, `BFI`,
+`BTT`, `NUI`, `OTZ`, `RDM`, `SCC`, `VEE` — `VEE` carries `BTI–VEE` and `VEE–VEE`) — and each is a
 fixture that can tell the two branch orders apart: it must report 1, not 2.
 
-**The count is window-scoped, never a constant.** The same measurement over `2025-05 … 2026-04`
-gives **15**, not 11 — so `/airport/<code>?y=<year>` has its own answer, and any test pinning a
-count must pin its window too.
+**The count is window-scoped, never a constant.** The same measurement over calendar 2025
+gives **13** and over calendar 2024 gives **11** — so `/airport/<code>?y=<year>` has its own answer,
+and any test pinning a count must pin its window too.
 
 **Ordering makes these the first casualty of a `LIMIT`.** `pivot_route.sql` sorts `seats DESC`,
 and DuckDB places NULLs **last** under `DESC` — so a wholly-quarantined pair is the first row a
 truncation drops, and a count taken from a truncated result under-reports. Nowhere near it today:
-the worst affected airport is `GAL` at 27 route pairs against `AIRPORT_NETWORK_LIMIT` of 1,000.
+the worst affected airport is `RDM` at 29 route pairs against `AIRPORT_NETWORK_LIMIT` of 1,000.
 
 **Where this is enforced.** `app/src/lib/map/airportNetwork.ts` (`classifyRouteRows`, the hub map
 behind `/airport`), `app/src/lib/map/carrierTypeNetwork.ts` (`drawableRoutes`, the point-to-point
@@ -551,42 +553,41 @@ excluded pairs with a count and a reason — the same "excluded from aggregates 
 UI" rule this section opens with. On the maps that count is `quarantinedRoutes`, stated in the
 map's accessible name and in visible text beneath it.
 
-**These pairs reach real pages.** They touch **22** airport pages over the trailing 12, and for
-**JZM and OQZ** the quarantined pair is the airport's *entire* window — so dropping it
-without a disclosure leaves nothing on the page saying anything was ever filed. `OQZ`
-is one of the four airports (with `A18`, `DJN` and `POB`) that resolve at all **only** because
-quarantined rows are counted, which `app/src/lib/sitemap.ts` relies on and `sitemap.test.ts` pins.
+**These pairs reach real pages.** They touch **25** airport pages over the trailing 12, and for
+**LNI** the quarantined pair is the airport's *entire* window — so dropping it without a disclosure
+leaves nothing on the page saying anything was filed in it. Over the full window, four airports —
+`A18`, `DJN`, `OQZ` and `POB` — resolve at all **only** because quarantined rows are counted, which `app/src/lib/sitemap.ts` relies on and `sitemap.test.ts` pins.
 
 **At segment grain, and stated at the grain the page RENDERS.** `/airport/<code>`'s endpoints
 table queries (carrier × origin × dest) and folds it to one row per operating carrier, so the
 group count and the rendered-row count are different figures and only the second describes what a
-visitor sees. Measured 2026-09-16, trailing 12 (`2025-07 … 2026-06`):
+visitor sees. Measured over the trailing 12 (`2025-10 … 2026-09`):
 
 | | |
 |---|---:|
-| wholly-quarantined (carrier × origin × dest) **groups** | **22** |
+| wholly-quarantined (carrier × origin × dest) **groups** | **25** |
 | of those, **partially** NULL | **0** |
-| airport pages carrying at least one such **group** | 29 |
-| **rendered carrier rows** whose every group is quarantined | **4** |
-| **pages showing one** — `JZM` `OQZ` `STT` `STX` | **4** |
-| **pages whose entire stat strip is unknowable** — `JZM` `OQZ` | **2** |
+| airport pages carrying at least one such **group** | 35 |
+| **rendered carrier rows** whose every group is quarantined | **1** |
+| **pages showing one** — `LNI` | **1** |
+| **pages whose entire stat strip is unknowable** — `LNI` | **1** |
 
-**Quote the grain with the number.** On 25 of the 29 pages the quarantined group folds into a
+**Quote the grain with the number.** On 34 of the 35 pages the quarantined group folds into a
 carrier that also flew real traffic, where a NULL contributes nothing and the figure shown is
 honest. The group count and the rendered-row count are different measurements of this defect, and
 only the second describes what a visitor sees.
 
-**Those 2 are not the whole footprint; 292 pages is.** The table above scopes to pages holding a
-quarantined group, but `airportTotals` folds from a `null` seed, so an airport with *no rows at
-all* in the window reports its sums as unknowable rather than as zero. **290** of the 1,049
+**That one page is not the whole footprint; 303 pages are.** The table above scopes to pages
+holding a quarantined group, but `airportTotals` folds from a `null` seed, so an airport with *no rows at
+all* in the window reports its sums as unknowable rather than as zero. **302** of the 1,054
 fact-present airports are in that state (`/airport/05A` is one). They render the same `—` for a
 different reason — nothing was filed, rather than nothing filed can be trusted — and both are the
 `—` this section requires, since a month with no row is neither "nobody flew" nor "0 seats flew".
 `AirportEmptyState` names which of the two a given page is in, and the page's foot claims an
 exclusion only where there was one. **The two absences must stay separable in code, not only in
 copy:** a consumer keying on "the sum is null" alone answers the wrong one of them, and answers it
-on the 290 rather than the 2. Every surface that renders an absence therefore tests both — the
-foot, the card's sixth stat, the stat strip. `page.test.tsx` pins the rendering of both; the 290 is
+on the 302 rather than the 1. Every surface that renders an absence therefore tests both — the
+foot, the card's sixth stat, the stat strip. `page.test.tsx` pins the rendering of both; the 302 is
 a measurement stated here, not a gated figure.
 
 **The fold is where the coercion hides, and `?? 0` is only half of it.** JS `+` coerces null to
@@ -595,13 +596,14 @@ zero on its own: `null + 5` is `5` and `[null].reduce((a, b) => a + b, 0)` is `0
 the mapper's output stays green while the page still reads *0 seats*. The fold takes **SUM()
 semantics** — a NULL contributes nothing; the sum of no known values is NULL — mirroring the
 aggregate the values came from. NULL-poisoning (one bad group blanks the carrier) is the opposite
-error and would erase the 25 honest pages above.
+error and would erase the 34 honest pages above.
 
-**`departures_performed` on the population behind these 22 groups** — the 26 quarantined rows
-they contain, not all quarantined rows in the window — runs **1 to 7**, 19 of the 26 at 1, every
-one `zero_seats` with a filed seat count of exactly 0. **They flew.** Across *every* quarantined
-segment row in the same window the distinct set is wider (`1,2,3,4,5,6,7,10,11,18,313,314`), so a
-figure quoted here must name which population it measured.
+**`departures_performed` on the population behind these 25 groups** — the 26 quarantined rows
+they contain, not all quarantined rows in the window — runs **1 to 2**, 23 of the 26 at 1. **They
+flew.** 21 are `zero_seats` with a filed seat count of exactly 0; the other 5 are
+`load_factor_gt_1`, which filed real seats. Across *every* quarantined segment row in the same
+window the distinct set is wider (`1,2,3,4,6,10,11,18,313,314`), so a figure quoted here must name
+which population it measured.
 
 **Where the arithmetic lives.** `app/src/lib/nullSum.ts` — `addSum` (SUM semantics), `ratio` (null
 rather than `NaN`, and null for a zero denominator) and `numOrNull` (absence tested *before* the
@@ -614,27 +616,27 @@ page, which adds `bySeatsDesc` (NULLS LAST, matching DuckDB's own `DESC`) and pa
 `DataTable` a raw pivot row. The cell renders `—` through `lib/format.ts`; the reason-code gutter
 carries the `Q` glyph **with the reason string**. Issues #118 and #121.
 
-**The reachable footprint is 14 pages, and it is not all routes.** At route grain **12** pairs have
-no un-quarantined filing in the trailing 12, and every one is a reachable page — none is
-same-airport this window: `AET–AIN` · `AET–OTZ` · `ARC–CXF` · `BTI–VEE` · `BTT–UMT` · `CIK–SCC` ·
-`GAL–OQZ` · `HSL–JZM` · `HUS–RLU` · `KAL–TAL` · `KBC–WBQ` · `OBU–TAL`. `app/src/lib/routePair.ts`
-still 404s a same-airport slug before any lookup, consistent with the § Route identity rule that
-a same-airport filing is not a route — there is simply no such pair in this window's
-wholly-quarantined set to exercise it.
+**Outside `/airport` the reachable footprint is 15 pages, and in this window all of them are
+routes.** The **15** pairs listed above have no un-quarantined filing in the trailing 12, and every
+one is a reachable page — none is same-airport this window. `app/src/lib/routePair.ts` still 404s a
+same-airport slug before any lookup, consistent with the § Route identity rule that a same-airport
+filing is not a route — there is simply no such pair in this window's wholly-quarantined set to
+exercise it.
 
-**Re-derive at every grain the fold serves, not only the one an issue happened to measure.** At
-aircraft grain **two** types are in the same state — BTS `201` (`/aircraft/TRISLNDR`) and `489`
-(`/aircraft/SHORT360`), both filed by F4 in 2025-08 with **5** and **27** performed departures
-against a seat count of exactly 0. At carrier grain there are **none** in this window, so
-`/carrier`'s card and foot reach the quarantined branch on no page that exists: the branch is the
-same shared one the other three carry, and its wiring on that route is pinned by a spy on the call
-rather than by a fixture, because a fallback-only surface makes the call site deletable-green.
-**Re-derive at every grain the fold serves.** A footprint measured at one grain is not the
-footprint.
+**Re-derive at every grain the fold serves, not only the one an issue happened to measure.** A
+footprint measured at one grain is not the footprint. At aircraft grain and at carrier grain there
+are **none** in this window, and the two zeroes are not equally durable: BTS `201`
+(`/aircraft/TRISLNDR`) and `489` (`/aircraft/SHORT360`) have never had an un-quarantined filing —
+F4 filed both in 2025-08, with **5** and **27** performed departures against a seat count of exactly
+0 — so one more such filing from either puts an aircraft page back in this state. Until then
+`/aircraft` and `/carrier` reach the quarantined branch on no page that exists: it is the same
+shared branch the other two carry. `/aircraft`'s is pinned by constructed rows; `/carrier`'s wiring
+is pinned by a spy on the call rather than by a fixture, because a fallback-only surface makes the
+call site deletable-green.
 
-**Every subject named above sits inside the trailing 12, so on the three surfaces converted so
-far the RENDERING rules are pinned with CONSTRUCTED rows, not with whichever page has the shape
-today.** A refresh walks the last filing out of the window, and a fixture pinned to it then passes
+**A live subject keeps this shape only while its filing sits inside the trailing 12, so on the
+three surfaces converted so far the RENDERING rules are pinned with CONSTRUCTED rows, not with
+whichever page has the shape today.** A refresh walks the last filing out of the window, and a fixture pinned to it then passes
 against the very bug it guards without going red at the moment it stops testing anything.
 `app/src/lib/syntheticPivot.fixture.ts` substitutes a pivot's ROWS and nothing else: the subject,
 the column list, the id resolution and every consumer below `runPivot` stay real, so
@@ -655,8 +657,8 @@ only; they do not cover route grain, and they cover no query.
   on a live subject, because route grain is not one of the three converted surfaces. That row
   leaves the trailing 12 at asOf 2027-03.
 - `app/smoke.sh` is the served-build half, which proves a real page reaches the code path at all:
-  `AET–AIN` at asOf 2027-03, `OQZ` and `/aircraft/TRISLNDR`/`SHORT360` at asOf 2026-08. Each block
-  states its own expiry beside its needles.
+  `/route/AET-AIN` expires at asOf 2027-03, `/route/DCK-HUS`'s two-row count at asOf 2027-07 and
+  `/airport/LNI` at asOf 2027-08. Each block states its own expiry beside its needles.
 
 **The SQL half is proven only against live rows.** That a wholly-quarantined group's every
 `SUM(...) FILTER` arrives NULL is asserted by the producer test and the served-build blocks, never
@@ -665,8 +667,8 @@ proofs fail loudly rather than silently, which is the split this mechanism inten
 for the rendering, real rows for the query.
 
 **Every wholly-quarantined page is contradicted by its own filing, not merely unstated.** Each of
-the 14 is a `zero_seats` quarantine — a filed seat count of 0 against departures that were
-*performed* — so a strip reading "0 departures" asserts the opposite of what BTS filed. **Never a
+the 15 route pages, and `/airport/LNI`, holds departures that were *performed*, so a strip reading
+"0 departures" asserts the opposite of what BTS filed. **Never a
 zero, on any of the six surfaces — but the treatment is not one treatment.** Stat strip, table
 cell and card render the em dash through `lib/format.ts`; the map omits the arc and counts it; the
 chart **breaks the area** where a whole month is unstateable, because a gap is what an
@@ -683,18 +685,18 @@ em dash everywhere" is how a sweep declares a surface fixed that never was.
 **The chart coerced the same NULL, one surface over, and needed a different answer.** `sumTotals`
 and the stat strip were the first half of #121; `fetchAircraftMix` applied the identical `?? 0`,
 so a `(month, band)` cell whose every filing was quarantined was drawn as a zero-height band —
-"this type flew nothing that month". Measured over the pairs the chart actually draws (≥ 2 filed
-months): **778** such cells across **305** route pairs, **55** cells / 8 carriers, **62** cells /
-11 aircraft types.
+"this type flew nothing that month". Measured over every subject with at least two filed
+months, same-airport pairs included: **806** such cells across **308** route pairs, **56** cells / 8
+carriers, **63** cells / 11 aircraft types.
 
 **A stacked area's y is cumulative, so the two shapes of that defect take different treatments,
 and the split is measured rather than assumed.** A month with **no** stateable cell has no height
-anywhere and breaks the runs exactly as an unfiled month does — **345** such months, carrying zero
+anywhere and breaks the runs exactly as an unfiled month does — **359** such months, carrying zero
 stateable seats, so breaking them erases nothing. A month with **some** stateable cells is still
-drawn, because dropping it would erase what can be stated: **411** such months hold **11,689,847**
+drawn, because dropping it would erase what can be stated: **423** such months hold **11,698,531**
 stateable seats, the worst (`LAS–LAX` 2024-11) **297,295** across 12 cells with one unknowable. It
-is disclosed as *understated* instead. The shortfall is not bounded near zero — 27 of the 613 rows
-behind those cells are `load_factor_gt_1` carrying 19,877 filed seats, not `zero_seats`.
+is disclosed as *understated* instead. The shortfall is not bounded near zero — 28 of the 632 rows
+behind those cells are `load_factor_gt_1` carrying 19,927 filed seats, not `zero_seats`.
 `docs/design/system.md` § Charts carries the exact wording each cause gets; the rule is that the
 gap count never absorbs the quarantine count, because "N months with no filings" is false of a
 month that was filed.
@@ -702,9 +704,9 @@ month that was filed.
 **Downstream of the same rows: the crossover annotation refuses rather than ranks.** A year holding
 a type whose seats cannot be stated has no leader — "B overtakes A" is a claim about which type was
 biggest, and an unknown rival cannot be shown to have lost. **State the grain**: the refusal is at
-year × type — a type's WHOLE-YEAR total must be unstateable — which fires on **215 pairs across
-273 pair-years** of 23,167, and changes the rendered annotation on **18** of them (6 lose it, 12
-move year or direction). The cell-grain figure two paragraphs up (778 cells / 305 pairs) answers a
+year × type — a type's WHOLE-YEAR total must be unstateable — which fires on **221 pairs across
+285 pair-years** of 23,483, and changes the annotation on **18** of them (6 lose it, 12
+move year or direction). The cell-grain figure two paragraphs up (806 cells / 308 pairs) answers a
 different question and is not this one.
 
 **One state is admitted because the producer can return it, not because a page shows it.**
@@ -713,29 +715,27 @@ being withheld from the arcs by an amount that cannot be summed. `carrierDiff.ts
 `?? 0`, conflating that with the `LEFT JOIN` missing (the category has no same-airport pair, where
 0 is honest); `map_carrier_diff.sql` now emits a pair COUNT so the two are separable.
 **This is latent, not live, and the two are one measurement apart.** The wholly-quarantined
-same-airport *pair* is real (airline 21745's, `2NQ`, STT–STT in the prior 12 — `8V`'s VEE–VEE no
-longer is one; it flew for real in 2026-06), but a panel folds every same-airport pair in its
-category together and every such fold contains at least one stateable pair — measured across all
-**114** carriers with route-month rows, **zero** panels return NULL. No page renders the wrong
-sentence today. The
-coercion was removed anyway: `sql/02_marts/100_fct_route_month.sql:62` states the rule in its own
+same-airport *pair* is real (`5V`'s FAI–FAI in the trailing 12, `2NQ`'s STT–STT in the prior 12),
+but a panel folds every same-airport pair in its category together and every such fold contains at
+least one stateable pair — measured across all **114** carriers with route-month rows, **zero**
+panels return NULL. No page renders the wrong sentence today. The coercion was removed anyway: `sql/02_marts/100_fct_route_month.sql:62` states the rule in its own
 comment — *"do NOT wrap these in COALESCE(..., 0)"* — and a latent conflation is one refresh from
 being a live one.
 
 **The wider branch is the empty one, and the two absences must stay separable.** `sumColumn`'s
 `null` seed means an entity that is fact-present but filed **nothing** inside the window reports its
 sums as unknowable rather than as zero. **State the grain with the figure, because these three are
-counted at two of them.** At warehouse grain: **12,201** route pairs, **45** `airline_id`s and
-**39** BTS aircraft codes. At PAGE grain — which is what "renders an absence" means — they are
-**12,023**, **45** and **38**: 178 of the stale pairs are same-airport and 404 before any lookup,
-none of the 45 stale `airline_id`s lacks a `dim_carrier` row, and `CE-180` resolves to two
+counted at two of them.** At warehouse grain: **12,489** route pairs, **46** `airline_id`s and
+**43** BTS aircraft codes. At PAGE grain — which is what "renders an absence" means — they are
+**12,313**, **46** and **42**: 176 of the stale pairs are same-airport and 404 before any lookup,
+none of the 46 stale `airline_id`s lacks a `dim_carrier` row, and `CE-180` resolves to two
 fact-present airframes and 404s as ambiguous. This is the same warehouse-grain-versus-page-grain split the
-wholly-quarantined set draws above, one level up. Against the 290 airports
+wholly-quarantined set draws above, one level up. Against the 302 airports
 `airportTotals` has answered that way since #118. (Those three, like
-the 290, are measurements stated here, not gated figures; only the route count is generated.) They
+the 302, are measurements stated here, not gated figures; only the route count is generated.) They
 render the same `—` for a different reason — nothing was filed, rather than nothing filed can be
 trusted — and both are the `—` this section requires. **A consumer keying on "the sum is null" alone
-answers the wrong one of them, and answers it on the 12,201 rather than the 12.** So the card's
+answers the wrong one of them, and answers it on the 12,489 rather than the 15.** So the card's
 sixth stat and the page's foot are both gated on **two** operands, and every surface tests both
 absences: `RouteEmptyState` / `CarrierEmptyState` / `AircraftEmptyState` name which one a page is
 in, and the foot claims an exclusion only where there was one.
@@ -744,7 +744,7 @@ in, and the foot claims an exclusion only where there was one.
 
 ## Entity resolution
 
-Measured 2026-07-30 against the full 2015–2026 window. Tests:
+Measured against the full 2015–2026 window at `DATA AS OF 2026-09`. Tests:
 `pipeline/tests/test_resolution_invariants.py`.
 
 **`dim_airport` needs `WHERE is_latest` on every join.** It is keyed on `airport_seq_id`,
@@ -759,8 +759,8 @@ of a *name* is not absence of *data*.
 
 **Code collisions only ever bite the reverse lookup** (`/route/<pair>`,
 `sql/03_queries/lookup_airport_by_code.sql`).
-`carrier_code` is reused — **112 codes map to more than one `airline_id`** across
-`dim_carrier`, and 60 airport codes collide table-wide (distinct `(airport_id, code)` pairs
+`carrier_code` is reused — **113 codes map to more than one `airline_id`** across
+`dim_carrier`, and 63 airport codes collide table-wide (distinct `(airport_id, code)` pairs
 across **all** of `dim_airport`'s history, not just the current `is_latest` row). Scoped to
 what actually flew in-window, **both are 0** (114 carriers, i.e. distinct `op_airline_id`
 values in `fct_segment_month`). `id → code` is a function, so collisions cannot affect
@@ -772,27 +772,27 @@ lands on a third, in between, that neither extreme covers:
 
 | Population | Colliding airport codes |
 |---|---|
-| All of `dim_airport`'s history (every `airport_seq_id` row, `is_latest` or not) | 60 |
-| `is_latest = TRUE` rows only, **not** scoped to what flew in-window | **36** |
+| All of `dim_airport`'s history (every `airport_seq_id` row, `is_latest` or not) | 63 |
+| `is_latest = TRUE` rows only, **not** scoped to what flew in-window | **39** |
 | `is_latest = TRUE` **and** the `airport_id` appears in `fct_segment_month` | 0 |
 
 **`WHERE is_latest` alone does not make a code unique** — it is scoped per `airport_id`'s own
 seq chain, not per code, so two *different* `airport_id`s that happen to share a code can
-each carry their own `is_latest = TRUE` row at the same time: 36 codes do. `AUS` is one —
-`airport_id` 10423 "Austin - Bergstrom International" (69,132 traffic rows) **and**
+each carry their own `is_latest = TRUE` row at the same time: 39 codes do. `AUS` is one —
+`airport_id` 10423 "Austin - Bergstrom International" (72,554 traffic rows) **and**
 `airport_id` 16440 "Robert Mueller Municipal" (closed since 1999, 0 traffic rows) both come
 back `is_latest = TRUE`. Without a fact-presence filter, whichever row the driver returns last wins the reverse-lookup map in
 `app/src/lib/resolve.ts` silently — Robert Mueller today, for a page that says `DATA AS OF`
 this month. Restricting to `airport_id`s that actually appear in `fct_segment_month`
-(`lookup_airport_by_code.sql`'s fact-presence clause) is what takes colliding codes from 36
+(`lookup_airport_by_code.sql`'s fact-presence clause) is what takes colliding codes from 39
 to 0, which is why the reverse lookup needs that clause and `is_latest` is not sufficient
 alone — `pipeline.tests.test_resolution_invariants`'s in-window scoping already matched this,
 which is why it never caught the gap here.
 
 **How that clause is written is a performance decision, and it is now on a hot path.** It
 shipped as a correlated `EXISTS (… WHERE f.origin_airport_id = id OR f.dest_airport_id =
-id)`; the `OR` across two columns defeats a hash semi-join, so DuckDB re-scanned all 3.36 M
-fact rows per candidate. Measured warm, read-only: **43–51 ms**, against 1.8–2.4 ms for the
+id)`; the `OR` across two columns defeats a hash semi-join, so DuckDB re-scanned every
+fact row per candidate. Measured warm, read-only: **43–51 ms**, against 1.8–2.4 ms for the
 dimension-only `lookup_airport_code_exists.sql` and ~7–9 ms for the route pivot it precedes.
 Since `app/src/proxy.ts` now runs it on every `/route/*` request to decide cacheability, it
 was rewritten as a semi-join against `origin_airport_id UNION dest_airport_id`: **8 ms** at
@@ -803,21 +803,21 @@ is the tell that it was re-scanning the fact table rather than probing a hash ta
 *Exactly* the same is the load-bearing half, and it is measured rather than argued:
 `test_reverse_lookup_selects_exactly_the_fact_present_current_airports` runs the shipped
 `.sql` file over **every** `is_latest` code and diffs its result set against the `EXISTS`
-form's in both directions (1,049 airports, 0 either way). Both forms are equivalent by
+form's in both directions (1,054 airports, 0 either way). Both forms are equivalent by
 construction — membership in `origin ∪ dest` *is* what that `EXISTS` tests, NULLs included —
 but the same test rejects a plausible near-miss: an `origin`-only predicate loses 50
 destination-only airports. Two other rewrites were measured and rejected: `id IN (origins) OR
 id IN (dests)` is 80 ms (two mark joins, no shared scan), and `UNION ALL` in place of `UNION`
-is 21–22 ms (6.7 M probe values instead of 1,049 distinct ones).
+is 21–22 ms (two probe values per fact row instead of 1,054 distinct ones).
 
 ### Airport coordinates, and the six that are east of the antimeridian
 
-Measured 2026-09-16 against the 1,049 fact-present airports (`fct_segment_month`'s origin ∪
+Measured against the 1,054 fact-present airports (`fct_segment_month`'s origin ∪
 dest, joined on `is_latest`). Recorded here because anything that places an airport
 geographically depends on both facts, and neither is guessable from the schema.
 
 **Every fact-present airport has coordinates.** `lat` and `lon` are NULL for **0** of the
-1,049. A geographic view needs no "not drawn, coordinates missing" disclosure, which is
+1,054. A geographic view needs no "not drawn, coordinates missing" disclosure, which is
 otherwise exactly the kind of gap this repo insists on stating.
 
 **Six carry a POSITIVE longitude**, and a naive `lon < some_western_bound` test silently
@@ -853,9 +853,9 @@ reason — the fallback branch catches whatever the two explicit tests miss:
   both, giving a "Hawai'i" population spanning 42° of latitude when Hawai'i itself spans 2.3°.
   Pulling them out of Hawai'i is necessary and **not sufficient**: a single Pacific panel holding
   the Marianas, American Samoa and Midway spans roughly 5,000 km, so a fit scaled to that extent
-  puts Tinian and Saipan — 18 km apart, on an **undirected** route filing 78,420 seats over the
+  puts Tinian and Saipan — 18 km apart, on an **undirected** route filing 77,548 seats over the
   trailing 12 (`fct_route_month`, since a map draws one arc per undirected route;
-  `fct_segment_month`'s directed halves are 39,908 and 38,512) — **2.73px** apart even at full
+  `fct_segment_month`'s directed halves are 39,397 and 38,151) — **2.73px** apart even at full
   canvas width. Conversely, under the shipped Marianas-scaled `pac` fit, PPG would land at
   (1892.5, 1102.0) and MDY at (1367.6, −429.7), both off a 960×544 canvas. Those two are
   counterfactuals under one specific rect: `fitPanels`'s `ox`/`oy` move with it, so re-derive
@@ -890,16 +890,16 @@ is one row per `airline_id` and `dim_aircraft_type` one row per `code` (0 ids wi
 one row, either table), so there is no seq chain to collapse and nothing to fan out.
 
 **For carriers the fact-presence filter is the *whole* of what makes a code a key**, since
-there is no `is_latest` to share the load. Unscoped, **112** `carrier_code`s map to more than
+there is no `is_latest` to share the load. Unscoped, **113** `carrier_code`s map to more than
 one `airline_id`; scoped to the 114 airlines that actually filed a T-100 Segment row, **0** do.
 `VX` is the `AUS` shape exactly — `airline_id` 21171 "Virgin America" (real in-window traffic)
 and 19995 "Aces Airlines" (a defunct Colombian carrier, 0 filed rows). `CP` fans out to three.
 
 **What the filter therefore makes a 404, and what `/carrier/<code>` may honestly say about
 it.** The filter is not a tie-breaker between near-equals — it removes
-the overwhelming majority of the table. **1,543 of `dim_carrier`'s 1,657 distinct codes have no
-fact-present holder at all** — 1,657 is the count of DISTINCT `carrier_code`s; 1,776 is the
-table's row count, one per `airline_id`, and 1,657 − 114 fact-present carriers = 1,543 exactly.
+the overwhelming majority of the table. **1,546 of `dim_carrier`'s 1,660 distinct codes have no
+fact-present holder at all** — 1,660 is the count of DISTINCT `carrier_code`s; 1,781 is the
+table's row count, one per `airline_id`, and 1,660 − 114 fact-present carriers = 1,546 exactly.
 So a code that is real, recognized by BTS, and simply never filed a T-100 Segment row in this
 window is the **common** carrier 404, not the exotic one: `PA` (Pan American World Airways —
 `airline_id` 20384 and 20386, plus 20389 "Florida Coastal Airlines") reaches it by exactly the
@@ -914,9 +914,9 @@ rather than calling Pan Am unknown. With it, `/carrier/<code>` makes the same tw
 Segment row", naming every holder.
 
 **Naming "every holder" is load-bearing, not cosmetic — a carrier code can hold more than one
-airline_id, same as an airport code can hold more than one `airport_id`.** Of the 1,543
-never-filed codes, **94 name MORE THAN ONE airline** (1,643 total `dim_carrier` rows sit behind
-those 1,543 codes; worst case is 3). `PA` is that worst case: two rows both named "Pan American
+airline_id, same as an airport code can hold more than one `airport_id`.** Of the 1,546
+never-filed codes, **95 name MORE THAN ONE airline** (1,648 total `dim_carrier` rows sit behind
+those 1,546 codes; worst case is 3). `PA` is that worst case: two rows both named "Pan American
 World Airways" (20384, 20386) plus a *third*, "Florida Coastal Airlines" (20389) — a genuinely
 unrelated carrier that happens to share the code. A 404 reading "`PA` is Pan American" — this
 file's own phrasing before this measurement — silently picks one of three, which is the exact
@@ -924,11 +924,11 @@ file's own phrasing before this measurement — silently picks one of three, whi
 be an arbitrary, confident answer about the wrong airline. `app/src/lib/carrier.ts`'s
 `carrierNotFoundReason` lists every one of `carrierHoldersByCode`'s rows instead.
 
-**A resolvable carrier with an empty trailing-12 table is normal, not an error.** **45 of the
-114 fact-present airlines last filed before 2025-05** (measured, 39%) — Virgin America's last
+**A resolvable carrier with an empty trailing-12 table is normal, not an error.** **46 of the
+114 fact-present airlines last filed before 2025-10** (measured, 40%) — Virgin America's last
 month is 2018-03 — which is why `/carrier/<code>` renders the full-window chart independently
 of the trailing-12 table and names the range the chart can actually draw. Same shape as the
-12,201-of-23,167 route pairs recorded under § Route identity.
+12,489-of-23,483 route pairs recorded under § Route identity.
 
 **For aircraft the filter is not enough, and this is where the airport result stops
 generalising.** 12 `short_name`s map to more than one `code` across `dim_aircraft_type`;
@@ -988,7 +988,7 @@ are kept, because the day BTS files an A330-900neo that fold is the only thing m
 and `AS350 B2`, `DO-328 J`, `MAX 8`, `MAX 8-20`, `MAX 9`, `METRO 23` carry a space. Percent-
 encoding is not an option here — `app/src/proxy.ts` exists because Next re-encodes the query
 string, and `%2F` in a path is its own hazard. Replacing both characters with `-` **is
-injective over all 111 fact-present short names** (0 collisions, measured), so it is a safe
+injective over all 112 fact-present short names** (0 collisions, measured), so it is a safe
 slug scheme; `test_aircraft_short_names_survive_a_url_path_segment` pins that so a future
 refresh that makes it unsafe fails a test rather than a route.
 
@@ -1014,23 +1014,22 @@ Three consequences, all of them observed rather than predicted:
    for the slug transform, and `A321nXLR` carries no separator at all — so the renamed type
    cannot exercise the mechanism, and the assertions would have passed against the very bug
    they exist to catch. The fixtures moved to **`A320-1/2`** (code 694), chosen on traffic and
-   on still-filing: 987 M seats over the full window, current as of 2026-04. `B767-2/R` reads
+   on still-filing: 1,014 M seats over the full window, and still filing in 2026-09. `B767-2/R` reads
    like a fine substitute and is a trap — 35 rows, and it stopped filing in 2020-10.
 3. **Prefer a fixture whose slug has two separators.** `A320-1/2` exercises the `3^2`
    candidate expansion where `A321/LR` only reached `3^1`.
 
-The separator-count distribution shifted exactly as that one rename predicts: **37 names carry
-none, 64 carry one, 10 carry two** (was 36/65/10). Max is still 2, so `MAX_SLUG_SEPARATORS = 4`
-keeps its headroom.
+**38 names carry no separator, 64 carry one and 10 carry two.** The maximum is 2, which is the
+headroom under `MAX_SLUG_SEPARATORS = 4`.
 
 **The app side re-pins the same measurement.** `slugFor()` in
 `app/src/lib/aircraftSlug.ts` is that transform; `aircraftSlug.test.ts` enumerates every
-fact-present type through the ordinary pivot and asserts **112 codes → 111 distinct slugs, with
+fact-present type through the ordinary pivot and asserts **113 codes → 112 distinct slugs, with
 `CE-180` the only repeat and that repeat being the short name colliding with itself** rather than
 two names flattened together. The distinction matters: a future BTS refresh could collide two
 *distinct* names (the transform maps two characters onto one that already occurs in `B737-8`), and
 that would be a new failure, not this one. The separator count is pinned in the same test — **max
-2 across all 111 slugs** — because resolving a slug expands it back into `3^n` candidate short
+2 across all 112 slugs** — because resolving a slug expands it back into `3^n` candidate short
 names, which is capped at 4 separators.
 
 ---

@@ -19,7 +19,7 @@ const R = Math.PI / 180;
  * (lat, lon) directly.
  *
  * `om < 1e-9` guards coincident (or antipodal-adjacent) endpoints, where `sin(om) === 0` would
- * otherwise divide by zero and produce NaN for every point on the path. 354 of 1,049 airports
+ * otherwise divide by zero and produce NaN for every point on the path. 360 of 1,054 airports
  * have same-airport rows in the trailing 12 upstream (excluded before this module by Task 6, but
  * this function itself must stay safe regardless of what calls it).
  */
@@ -62,7 +62,7 @@ export function greatCircle(a: GeoPoint, b: GeoPoint, steps: number): GeoPoint[]
  * design-spec projection, never re-measured once the real page existed, and were roughly 2×
  * every real number below). Measured on ORD's 267 drawn arcs over 2025-05..2026-04 -- the fixed
  * window `airportNetwork.test.ts` pins, 268 routes minus the excluded same-airport row; the
- * trailing 12 is a different and moving figure (274/273, `docs/data/invariants.md` § Route
+ * trailing 12 is a different and moving figure (273/272, `docs/data/invariants.md` § Route
  * identity) -- against the actual composite-Albers projection this map ships
  * with (960px wide, so a transcontinental arc projects to only ~700px): a flat 48 emits
  * 189,274 bytes of polyline; THIS (adaptive) emits 64,287, not merely "with no visible change

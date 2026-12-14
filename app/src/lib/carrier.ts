@@ -63,13 +63,13 @@ export function carrierSlugFromPath(pathname: string): string | null {
  *
  *   unknown      -- the code is in `dim_carrier` not at all. ZZ is the measured example.
  *   recognized   -- the code is in `dim_carrier` but every holder has zero T-100 Segment rows.
- *                   1,543 of `dim_carrier`'s 1,657 DISTINCT codes land here (measured; 1,776 is
- *                   the table's ROW count, one per `airline_id`, and 1,657 - 114 fact-present
- *                   carriers is exactly the 1,543), so this is the COMMON carrier 404, not the
+ *                   1,546 of `dim_carrier`'s 1,660 DISTINCT codes land here (measured; 1,781 is
+ *                   the table's ROW count, one per `airline_id`, and 1,660 - 114 fact-present
+ *                   carriers is exactly the 1,546), so this is the COMMON carrier 404, not the
  *                   exotic one. It is worded to name EVERY holder, not just the first: `PA`
  *                   alone names three (`airline_id` 20384 and 20386, both "Pan American World
  *                   Airways", plus 20389 "Florida Coastal Airlines", an unrelated carrier that
- *                   happens to share the code) -- 94 of the 1,543 never-filed codes name more
+ *                   happens to share the code) -- 95 of the 1,546 never-filed codes name more
  *                   than one airline this way (measured; worst case 3, `PA`). A sentence
  *                   naming only the first holder is the exact silent-pick failure `AUS`
  *                   (docs/data/invariants.md § Entity resolution) already cost this project

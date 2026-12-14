@@ -63,10 +63,10 @@ export function normalizeLon(lon: number): number {
  *   makes the split provably fit-preserving for the other four panels, not merely observed to
  *   be. They are three panels rather than one because a SINGLE Albers fit cannot carry them:
  *   the Marianas, American Samoa and Midway span roughly 5,000 km, and one panel scaled to
- *   that extent puts Saipan and Tinian -- 18 km apart, and an undirected route carrying 78,420
+ *   that extent puts Saipan and Tinian -- 18 km apart, and an undirected route carrying 77,548
  *   seats over the trailing 12 -- 2.73px apart even at the full width of the canvas. The
  *   seat figure is `fct_route_month`'s, because the map draws one arc per UNDIRECTED route;
- *   `fct_segment_month`'s directed halves are 39,908 and 38,512, and quoting either as a route
+ *   `fct_segment_month`'s directed halves are 39,397 and 38,151, and quoting either as a route
  *   total understates the arc by half. Measured; the
  *   arithmetic is in `PANEL_RECTS` below.
  *   - `sam` is American Samoa (PPG, lat -14.3, lon -170.7), the one territory in this dataset
@@ -78,7 +78,7 @@ export function normalizeLon(lon: number): number {
  *     the antimeridian", which is what an earlier draft of this line claimed: normalized, it
  *     is raw longitude east of 160E, not east of 180E. The band between them (raw 160E-180E,
  *     lat < 30) falls through to `nwhi` and would render inside a frame labelled MIDWAY.
- *     Nothing is there today -- all 1,049 fact-present airports were classified to check --
+ *     Nothing is there today -- all 1,054 fact-present airports were classified to check --
  *     but `dim_airport` already carries AWK (Wake), KWA and MAJ, so the boundary is left where
  *     it is DELIBERATELY rather than tightened to -180 on hypothetical data: at -180 those
  *     three would instead take `pac`'s baked Marianas fit and project off the canvas entirely,
@@ -273,8 +273,8 @@ export const PANEL_PARAMS: Record<Panel, PanelParams> = {
 // 0.096983 -- immaterial here, but it is the same distinction the `sam` paragraph below
 // exists to correct) (to bind on width
 // instead you would need `h >= 4.873w`, the same constraint again). Tinian and Saipan are
-// 0.002819 raw units apart -- 18 km, and an undirected route filing 78,420 seats over the
-// trailing 12 (`fct_route_month`; the directed segment halves are 39,908 and 38,512) --
+// 0.002819 raw units apart -- 18 km, and an undirected route filing 77,548 seats over the
+// trailing 12 (`fct_route_month`; the directed segment halves are 39,397 and 38,151) --
 // so drawing them 6px apart, one node diameter of clear air at r=2, needs k >= 2129 and
 // therefore h >= 206.4px. Hence 44x216 at k=2211: Tinian-Saipan 6.23px, Guam-Rota 31.45px,
 // Guam-Saipan 72.23px, and the islands fill 44.0 x 214.4px of the frame.

@@ -8,8 +8,8 @@
 -- about a route the query never made. That rule cost this repo a shipped page
 -- (watch_new_routes.sql's header records it), and it applies here in both directions.
 --
--- EVERY FIGURE BELOW was measured on the 2026-06 warehouse over t12 = 2025-07..2026-06 and
--- p12 = 2024-07..2025-06, against THIS file's own category definitions, and counts ARCS ONLY
+-- EVERY FIGURE BELOW was measured on the 2026-09 warehouse over t12 = 2025-10..2026-09 and
+-- p12 = 2024-10..2025-09, against THIS file's own category definitions, and counts ARCS ONLY
 -- (same-airport pairs excluded -- see the section on them). Each figure states the predicate
 -- that produced it precisely enough to re-derive; a figure whose definition is not stated is
 -- one nobody can reconcile after the next BTS refresh.
@@ -27,11 +27,11 @@
 -- the database. docs/data/model.md owns that rule.
 --
 -- The floor does not only remove dropped routes, and that is the part that decides this file's
--- shape. Measured over the 27,476 arc-forming carrier-route triples in the 24-month span: 96.5%
--- of added carrier-routes are ALSO invisible to the mart. (96.6% counting same-airport pairs in,
+-- shape. Measured over the 28,159 arc-forming carrier-route triples in the 24-month span: 96.3%
+-- of added carrier-routes are ALSO invisible to the mart. (96.3% counting same-airport pairs in,
 -- which is the convention docs/data/model.md states it in; this file counts arcs only.)
 -- Sourcing "dropped" here and "added" from the mart would floor two panels of one small
--- multiple differently by a factor of 29, and the panels would not be comparable -- mutual
+-- multiple differently by a factor of 27, and the panels would not be comparable -- mutual
 -- exclusivity is necessary and not sufficient.
 --
 -- So ALL THREE categories come from fct_route_month, out of ONE aggregation and ONE CASE. That
@@ -54,7 +54,7 @@
 -- former into the latter and FABRICATE a category: 8V BTI-VEE filed in the trailing window and
 -- had it wholly quarantined, and under a coalesce it becomes a claim that 8V DROPPED that route.
 -- NULL is not TRUE, so no CASE arm below matches such a row and the exclusion needs no clause of
--- its own. 27 carrier-routes are excluded this way; they are COUNTED and returned, not silently
+-- its own. 34 carrier-routes are excluded this way; they are COUNTED and returned, not silently
 -- dropped -- see the quarantine section.
 --
 -- WHY 1 AND NOT THE MART'S FLOOR. That floor is a RATE -- >= 30 departures per month FLOWN
@@ -72,29 +72,29 @@
 --                absence of any t12 row), not the `flew` rule at a higher threshold
 --
 --                          floor 1    mart floor
---   added                    8,129           281
---   dropped                  6,260           247
---   downgauged               4,994         2,077
+--   added                    8,115           303
+--   dropped                  6,732           220
+--   downgauged               4,956         2,042
 --
 -- At the mart's floor -- the SAME "mart floor" predicate as the column above, not the `flew`
--- rule evaluated at a higher threshold, which is a third rule again and gives 19 dropped and
--- 23 added -- the panel labelled "dropped" would draw 4 of Delta's 623 dropped carrier-routes
--- and the panel labelled "added" 9 of its 711. A map that renders about 1% of the thing its
+-- rule evaluated at a higher threshold, which is a third rule again and gives 16 dropped and
+-- 23 added -- the panel labelled "dropped" would draw 5 of Delta's 628 dropped carrier-routes
+-- and the panel labelled "added" 7 of its 760. A map that renders about 1% of the thing its
 -- label names is a worse false claim than one that includes a route flown five times
 -- -- and the mart's floor guts the two categories the map exists for while leaving the third
 -- mostly intact, breaking panel comparability in the other direction.
 --
 -- 1 is the weakest floor that makes each category's own sentence true. It removes only what
--- falsifies it: 7 added and 3 dropped carrier-routes that filed in the deciding window and
--- performed zero departures there. (8 trailing and 5 prior carrier-route windows file with zero
--- performed departures altogether; the other 1 and 2 flew in the opposite window, so they are
+-- falsifies it: 6 added and 5 dropped carrier-routes that filed in the deciding window and
+-- performed zero departures there. (8 trailing and 6 prior carrier-route windows file with zero
+-- performed departures altogether; the other 2 and 1 flew in the opposite window, so they are
 -- categorized dropped and added respectively rather than removed.)
 -- Two properties fall out and are relied on downstream:
 --
 --   * No carrier-route has departures >= 1 with NULL or zero seats, in either window (measured:
 --     0 rows, both). That is what lets SegmentDatum.seats be a non-nullable number honestly.
 --   * arcs.ts's sub-30-departure "barely flown" dotted encoding stays reachable in ALL THREE
---     panels, identically -- AS carries 174 of 212 added, 139 of 144 dropped and 58 of 139
+--     panels, identically -- AS carries 184 of 224 added, 151 of 157 dropped and 49 of 143
 --     downgauged below 30. Under different per-category floors that encoding would be reachable
 --     in one panel only, and a VISUAL difference would read as a DATA difference.
 --
@@ -112,13 +112,13 @@
 --
 -- 1. "ADDED" IS RE-ENTRY, NOT FIRST APPEARANCE. The filter is "did not fly it in the prior 12
 --    months", and that is the whole of it; this query has no lookback beyond the p12 window.
---    4,549 of 8,129 (56.0%) added carrier-routes had already filed that pair before the prior
+--    4,560 of 8,115 (56.2%) added carrier-routes had already filed that pair before the prior
 --    window. PREDICATE: EXISTS a fct_route_month row with the same op_airline_id, the same
 --    (route_key_low, route_key_high), and year_month < p12_start_month. AS ORD-SAN first filed
 --    2019-08, AA FLL-LGA 2016-09. The #1 added row by seats, AS HNL-ITO, genuinely is a first
 --    appearance (first filed 2026-01); most are not.
 --
--- 2. "ADDED" SAYS NOTHING ABOUT ANY OTHER CARRIER. 4,447 of 8,129 (54.7%) had a DIFFERENT
+-- 2. "ADDED" SAYS NOTHING ABOUT ANY OTHER CARRIER. 4,561 of 8,115 (56.2%) had a DIFFERENT
 --    carrier flying the same pair inside the prior window. PREDICATE: EXISTS a fct_route_month
 --    row with a different op_airline_id, the same pair, and year_month BETWEEN p12_start_month
 --    AND p12_end_month -- FILED AT ALL, with no departures floor applied to the other carrier.
@@ -126,12 +126,12 @@
 --    do not write it here.
 --
 -- 3. "DROPPED" IS A DROPPED CARRIER-ROUTE, NOT A DROPPED ROUTE. A pair a carrier stops flying
---    while three others keep flying it has not died. 3,770 of 6,260 (60.2%) dropped carrier-
+--    while three others keep flying it has not died. 3,909 of 6,732 (58.1%) dropped carrier-
 --    routes had a different carrier flying the pair inside the TRAILING window -- same predicate
---    as (2), with the trailing window substituted. The largest by prior-window seats is 3M
---    FLL-TPA: 3M filed 177,188 seats in the prior window and none in the trailing one, while 6
---    OTHER carriers filed 503,670 seats on that pair in the trailing window, 2.8x 3M's own prior
---    12.
+--    as (2), with the trailing window substituted. The largest by prior-window seats is B6
+--    JFK-MIA: B6 filed 238,142 seats in the prior window and none in the trailing one, while 3
+--    OTHER carriers filed 1,583,495 seats on that pair in the trailing window, 6.6x B6's own
+--    prior 12.
 --
 -- 4. "DROPPED" IS ALSO NOT "GONE FOR GOOD". A 12-month absence is an absence from one window,
 --    not an exit; the converse limitation of (1), and unfixable without a longer lookback than
@@ -139,31 +139,32 @@
 --
 -- 5. "DOWNGAUGED" IS A FALL OF ANY SIZE, AND THE TAIL IS MOSTLY TINY. The test is
 --    gauge_t12 < gauge_p12 on a route flown in both windows, with no magnitude threshold, so a
---    one-seat fall qualifies and so does a hundredth of a seat. Measured over the 4,994:
+--    one-seat fall qualifies and so does a hundredth of a seat. Measured over the 4,956:
 --
---      315 (6.3%)   fall by less than 0.1 seats per departure
---    1,496 (30.0%)  by less than 1
---    3,246 (65.0%)  by less than 5
---    median 2.64, max 94.00
+--      353 (7.1%)   fall by less than 0.1 seats per departure
+--    1,495 (30.2%)  by less than 1
+--    3,152 (63.6%)  by less than 5
+--    median 2.67, max 94.00
 --
 --    So "downgauged" is TRUE of a route and can mean nothing about it. AS SEA-SFO is a
---    921,190-seat arc that fell 1.18 seats per departure; AS SEA-SJC is 638,656 seats and fell
---    0.441. Copy that presents membership in this panel as a finding, rather than as a
---    direction of travel, overstates two thirds of it.
+--    937,350-seat arc that fell 0.684 seats per departure; AS SEA-SJC is 639,843 seats and fell
+--    0.589. Copy that presents membership in this panel as a finding, rather than as a
+--    direction of travel, overstates nearly two thirds of it.
 --
 --    Gauge is SUM(seats) / SUM(departures_performed) per window -- a RATIO OF SUMS, never an
 --    average of monthly ratios (CLAUDE.md's #1 homemade-tool bug). This is not a decorative
---    distinction: averaging the monthly ratios instead yields 4,991 downgauged carrier-routes
---    rather than 4,994, and moves the count for 27 carriers. Both denominators are >= 1 by the
+--    distinction: averaging the monthly ratios instead yields 4,984 downgauged carrier-routes
+--    rather than 4,956, and moves the count for 30 carriers. Both denominators are >= 1 by the
 --    floor, so neither ratio can divide by zero.
 --
 --    IT HAS TWO CONSUMERS, and they fail differently. The category CASE decides MEMBERSHIP, and
 --    averaging there moves the counts above. `gauge_fall` decides the downgauged panel's RANKING,
 --    and averaging only THAT leaves every count identical while replacing routes in every
---    over-cap panel's drawn 400 -- 27 of OO's, 23 of WN's, 15 each of DL's and AA's, so 54/46/30/30
---    routes change places counting both directions. AA's first ten reorder. A test asserting
---    only counts cannot see the second one; carrierDiff.test.ts asserts AA's leading order for
---    exactly that reason.
+--    over-cap panel's drawn 400 -- 24 of OO's, 20 of WN's, 18 of AA's and 12 of DL's, so
+--    48/40/36/24 routes change places counting both directions. DL's first ten reorder; OO's,
+--    WN's and AA's do not. A test asserting only counts cannot see the second one;
+--    carrierDiff.test.ts asserts
+--    DL's leading order for exactly that reason.
 --
 -- The three are MUTUALLY EXCLUSIVE STRUCTURALLY, not by agreement between three filters: one
 -- CASE over one row per triple, whose arms are the disjoint truth-table cells (T,F), (F,T) and
@@ -176,8 +177,8 @@
 -- ============================================================================================
 --
 -- $cap is NETWORK_ARC_CAP (app/src/lib/map/segmentMap.ts) -- one cap across all three maps in
--- epic #5. 15 of the 163 non-empty (carrier, category) panels exceed it; the worst is OO added
--- at 1,653, and the median panel is 26 routes.
+-- epic #5. 16 of the 158 non-empty (carrier, category) panels exceed it; the worst is OO added
+-- at 1,616, and the median panel is 33.5 routes.
 --
 -- For ADDED and DROPPED the claim's magnitude IS seats, so seats ranks them. For DOWNGAUGED it
 -- is NOT: the claim is a fall in gauge, and seats is orthogonal to it. Ranking the downgauged
@@ -186,13 +187,13 @@
 -- SEATS ranking draws against the ones it cuts, and the largest fall it discards:
 --
 --          n    med drawn   med cut   largest fall cut
---   OO   570         1.44      7.92      26.00  (the largest in the set)
---   WN   557         2.85     16.00      38.00  (the largest in the set)
---   DL   514         5.49     22.00      86.25  (the largest in the set)
---   AA   439         6.21     44.00      94.00  (the largest in the set)
+--   OO   589         1.20      7.50      26.00  (the largest in the set)
+--   WN   601         3.88     16.00      38.00  (the largest in the set)
+--   DL   526         4.71     22.75      87.50  (the largest in the set)
+--   AA   459         5.72     22.00      94.00  (the largest in the set)
 --
 -- Each panel drew the SMALLEST downgauges and cut the largest, and in all four the biggest fall
--- in the whole set was discarded -- under a disclosure reading "400 of 570", which any reader
+-- in the whole set was discarded -- under a disclosure reading "400 of 589", which any reader
 -- takes to mean the biggest 400. arcs.ts encodes seats as stroke width, so the visually dominant
 -- arcs were the least downgauged ones. That is /watch/new-routes' failure shape exactly: a label
 -- true row by row while the rendering encodes something else. DL, AA and WN are the three
@@ -211,16 +212,16 @@
 -- there. The consequence is measured and stated below rather than assumed away.
 --
 -- "Seats removed" (fall x departures) was the other candidate, and it is DISQUALIFIED BY
--- MEASUREMENT rather than by argument -- it does not actually fix the inversion. Same panel,
+-- MEASUREMENT rather than by argument -- it does not actually fix the inversion. OO's panel,
 -- the three candidate keys, median gauge fall among the routes drawn vs the routes cut:
 --
 --                       med drawn   med cut   largest fall cut
---   fall                     4.94      0.41               0.96
---   seats removed            2.20      3.77              20.00
---   seats (the old key)      1.44      7.92              26.00
+--   fall                     5.00      0.32               1.02
+--   seats removed            1.96      3.00              17.50
+--   seats (the old key)      1.20      7.50              26.00
 --
 -- Seats-removed still discards a larger median fall than it draws, and still throws away a
--- 20-seat downgauge. Only ranking on the fall itself makes the disclosure true. It is also the
+-- 17.5-seat downgauge. Only ranking on the fall itself makes the disclosure true. It is also the
 -- key that avoids smuggling frequency into a gauge claim: capacity is frequency plus gauge in
 -- log space (docs/data/model.md verifies the identity to 2.66e-15), which is why health_score
 -- excludes capacity_delta from its composite.
@@ -231,39 +232,41 @@
 --
 --        sub-30-dep    of which in    corr(seats, fall)
 --        of the 400     the top 100   inside the drawn 400
---   OO          233              90                -0.30
---   WN          179              94                -0.39
---   DL          221              78                -0.29
---   AA          199              76                -0.37
+--   OO          250              92                -0.29
+--   WN          206              94                -0.39
+--   DL          240              90                -0.29
+--   AA          221              80                -0.33
 --
 -- Two mechanisms, and neither is reachable from this file. arcs.ts:82-83 gives EVERY
--- sub-30-departure arc the same fixed 1px dotted --ink-3 stroke, so 179-233 of each panel's 400
+-- sub-30-departure arc the same fixed 1px dotted --ink-3 stroke, so 206-250 of each panel's 400
 -- arcs are visually identical -- a reader cannot tell rank 1 from rank 400 in the very region the
--- disclosure points at, and 76-94 of each top 100 are in it. Meanwhile the one channel that DOES
+-- disclosure points at, and 80-94 of each top 100 are in it. Meanwhile the one channel that DOES
 -- vary, width, encodes seats, which correlates NEGATIVELY with the ranking key inside the drawn
 -- set: the widest arcs are among the least downgauged.
 --
 -- Ranking on fall also lets a thinly flown route lead: DL's leader is BNA-JFK at TWO performed
--- departures and AA's is MDT-SFO at one.
+-- departures and AA's is BWI-SFO at one.
 --
 -- The volume term in the ORDER BY below does NOT decide who leads a panel (that's the paragraph
 -- above). It moves a route into or out of the drawn 400 only where a panel ties in fall AT ITS
--- CUT, and of the four over-cap downgauged panels only DL's does: rows 397-402 all fall at 2.0
--- seats per departure, departures {2, 2, 2, 1, 1, 1}, so the volume term decides which FOUR of
--- the six make the cut at row 400: the three 2-departure routes (BNA-MCI, BWI-FLL, MSY-SAT) plus
--- one of the three 1-departure ones (BDL-SAT, at rn 400). Against an id-only tiebreak the net
--- effect is one route in, one out -- MSY-SAT enters the cut and DFW-ICT leaves it; BDL-SAT,
--- BNA-MCI and BWI-FLL land in the cut set either way. AA, OO and WN have no tie at their cut (NOT
--- because fall is continuous -- 125 of OO's 570 falls are whole numbers). A panel's tie at its
+-- CUT, and of the four over-cap downgauged panels only DL's does: rows 397-404 all fall at 2.0
+-- seats per departure, departures {4, 3, 2, 2, 2, 1, 1, 1}, so the volume term decides which FOUR
+-- of the eight make the cut at row 400: AGS-SJU (4), CAE-EWR (3), and two of the three 2-departure
+-- routes (AGS-DEN and BNA-MKE, on the id tiebreak over MSY-SAT). Against an id-only tiebreak the
+-- net effect is one route in, one out -- CAE-EWR enters the cut and BDL-SAT leaves it; AGS-SJU,
+-- AGS-DEN and BNA-MKE land in the cut set either way. AA, OO and WN have no tie at their cut (NOT
+-- because fall is continuous -- 137 of OO's 589 falls are whole numbers). A panel's tie at its
 -- CUT and its tie at its MAXIMUM (the leader; see the tiebreak section) are different rows and
 -- need not coincide. Away from any cut, what the term fixes is which of a leader-tied set leads:
--- OO's leader moves from ACV-FAT (1 departure) to ATW-SBN (4), and WN's from ABQ-ORF (1) to
--- JAN-MCI (2).
+-- OO's leader moves from ACV-FAT (1 departure) to CAK-MKE (3), and WN's from ABQ-ICT (1) to
+-- CHS-SDF (3).
 --
 -- IT HELPS EXACTLY HALF THE AFFECTED PANELS, and nothing here should let a reader think
--- otherwise: DL and AA have UNIQUE maxima, so no tiebreak can reach them and their leaders remain
--- BNA-JFK at 2 performed departures and MDT-SFO at 1. A thinly flown route still leads two of the
--- four cut panels, and that is the readability defect above, not something this term addresses.
+-- otherwise: DL's maximum is UNIQUE and AA's is a two-way tie at 1 departure apiece (BWI-SFO and
+-- MDT-SFO, which the id tiebreak settles), so a volume term can reach neither and their leaders
+-- remain BNA-JFK at 2 performed departures and BWI-SFO at 1. A thinly flown route still leads
+-- two of the four cut panels, and that is the readability defect above, not something this term
+-- addresses.
 --
 -- Nothing stronger is available here without breaking a claim. Demoting the thin arcs in the
 -- ranking would make "the 400 largest falls" FALSE; excluding them would be a SECOND floor on one
@@ -271,27 +274,28 @@
 --
 -- FOR #110, and this is the real fix: the panel cannot render the ordering it is cut by. Either
 -- the caption says so, or arcs.ts needs a channel for fall. The disclosure must also name the key
--- -- "400 of 570" alone reads as the largest 400 ROUTES, not the largest 400 falls.
+-- -- "400 of 589" alone reads as the largest 400 ROUTES, not the largest 400 falls.
 --
 -- A PANEL'S TOP DOWNGAUGED ROUTE NEED NOT BE UNIQUE, so nothing may write "the biggest downgauge
--- is X": 16 OO routes tie at the panel maximum of 26.0 seats per departure, and 16 WN routes at
+-- is X": 19 OO routes tie at the panel maximum of 26.0 seats per departure, and 36 WN routes at
 -- 38.0. Which of them leads is decided by the tiebreak, not by the data.
 --
 -- THE VOLUME TERM, downgauged only. `rank_key DESC` alone leaves an exact tie in gauge fall to be
--- broken by airport id, which on OO and WN is a 16-way tie apiece AT THE PANEL MAXIMUM --
--- so the arc a reader sees first was chosen alphabetically. Ordering the tied set by performed
+-- broken by airport id, which on OO is a 19-way tie and on WN a 36-way one, both AT THE PANEL
+-- MAXIMUM -- so the arc a reader sees first was chosen alphabetically. Ordering the tied set by
+-- performed
 -- departures picks the most-flown of them instead. The CASE evaluates to NULL for every row of a
 -- non-downgauged partition, so those partitions compare equal on it and fall straight through to
 -- the id tiebreak, unchanged.
 --
 -- IT IS CATEGORY-SCOPED AS DEFENCE, not because it changes a cut today -- and the difference is
 -- worth stating, because the obvious justification is wrong. Applying it to all three categories
--- moves NO added or dropped panel's cut at all: every one of the 11 tie-at-cut blocks has a
+-- moves NO added or dropped panel's cut at all: every one of the 12 tie-at-cut blocks has a
 -- SINGLE distinct departure count, so ordering the tied set by departures is a no-op there (MQ's
--- 330 routes tied at 76 seats all performed exactly 1 departure -- 76 seats is one flight of a
--- 76-seat aircraft, so equal seats forces equal departures at the cut). What it DOES move is 6
+-- 296 routes tied at 76 seats all performed exactly 1 departure -- 76 seats is one flight of a
+-- 76-seat aircraft, so equal seats forces equal departures at the cut). What it DOES move is 8
 -- carriers' panel INTERIORS, where seats tie at a value two different frequencies can reach: in
--- 8V's dropped panel ANV-KYU and KGX-NUL both file 6 seats over 1 and 2 departures, and an
+-- 8V's dropped panel AIN-CXF and BTT-RLU both file 9 seats over 1 and 2 departures, and an
 -- unscoped term would swap them. So the scope is kept for the same reason the id tiebreak is
 -- kept -- "no reorder at the cut today" is a property of this month's data, not of the query --
 -- and carrierDiff.test.ts pins that interior ordering, on 8V, so a whole-term un-scoping goes red.
@@ -300,16 +304,17 @@
 -- had, where un-scoping one copy was a semantic no-op no data-driven test could have caught.
 --
 -- THE TIEBREAK. The ranking ORDER BY carries route_key_low, route_key_high after rank_key
--- because 12 of the 15 over-cap panels have a tie sitting exactly on the cut -- every added and
--- dropped one, and DL's downgauged one. Worst: MQ added, where 330 routes tie at exactly 76 seats
--- spanning row 400; WN added 234 tied at 175; among dropped, OO's 201 tied at 76. Without the
--- tiebreak, WHICH of those 330 are drawn is SQL-unspecified and moves between runs.
+-- because 13 of the 16 over-cap panels have a tie sitting exactly on the cut -- every added and
+-- dropped one, and DL's downgauged one. Worst: MQ added, where 296 routes tie at exactly 76 seats
+-- spanning row 400; WN added 237 tied at 175; among dropped, OO's 190 tied at 76. Without the
+-- tiebreak, WHICH of those 296 are drawn is SQL-unspecified and moves between runs.
 --
 -- Three of the four downgauged panels (AA, OO, WN) do not tie AT THE CUT, and DL's does -- see
 -- the volume-term paragraph above. That the three don't is NOT because gauge fall is free of
--- round numbers -- 125 of OO's 570 falls are whole numbers. Their ties land at the panel MAXIMUM
--- instead, where 14 carriers have a multi-way tie and the worst is 16-way. That leader tie is
--- what the volume term above addresses; the id terms remain the final total order, because the
+-- round numbers -- 137 of OO's 589 falls are whole numbers. Their ties land at the panel MAXIMUM
+-- instead, where 14 carriers have a multi-way tie and the worst, WN's, is 36-way. That leader
+-- tie is what the volume term above addresses; the id terms remain the final total order, because
+-- the
 -- triple is unique within a (carrier, category).
 --
 -- category_total is count(*) OVER (PARTITION BY category), computed in `ranked` over the full
@@ -334,11 +339,11 @@
 -- contract and states that such a pair is counted in neither totalRoutes nor the renderer's own
 -- derived drawn count).
 --
--- Measured: 499 same-airport triples in the span, 305 of them categorizable -- 80 added
--- (7,424 seats), 143 downgauged (298,012) and 82 dropped (9,394), 314,830 seats across 33
--- carriers. OO alone accounts for 109 of the downgauged ones.
+-- Measured: 478 same-airport triples in the span, 303 of them categorizable -- 92 added
+-- (8,092 seats), 122 downgauged (290,584) and 89 dropped (11,446), 310,122 seats across 32
+-- carriers. OO alone accounts for 92 of the downgauged ones.
 --
--- KNOWN GAP, stated rather than papered over: for 4 (carrier, category) pairs the ONLY member is
+-- KNOWN GAP, stated rather than papered over: for 7 (carrier, category) pairs the ONLY member is
 -- a same-airport pair. There are no arcs, so no panel is emitted, so those seats reach no map
 -- face at all. Emitting an arc-less panel to carry them would be a worse trade -- it would put
 -- an empty map on the page. Unlike the quarantine count above, these seats are per CATEGORY, so
@@ -349,9 +354,9 @@
 -- The figures this file produces, which are the ones page copy must use:
 --
 --        dropped   added   downgauged
---   AS       144     212          139
---   DL       623     711          514
---   OO     1,021   1,653          570        (the plan's 1,042 / 1,651 include same-airport pairs)
+--   AS       157     224          143
+--   DL       628     760          526
+--   OO     1,142   1,616          589
 --
 -- ============================================================================================
 -- QUARANTINE: TWO DIFFERENT QUANTITIES, AND ONLY ONE OF THEM IS A FIELD
@@ -363,26 +368,27 @@
 -- there. That is SegmentMapInput.quarantinedRoutes' PURPOSE, but NOT the letter of its current
 -- doc, and the difference is not cosmetic because #104's renderer emits that doc's sentence into
 -- a footer and an aria-label. It says "every filing behind them was quarantined". Measured over
--- these 27: ZERO have both windows quarantined. 16 are trailing-window-only and 11 prior-only,
--- and 11 performed real departures in the window that stayed clean -- 8V BTI-VEE has 8 clean
--- prior-window departures. 8V's own 19 split 12 trailing / 7 prior. The property they all share
+-- these 34: ZERO have both windows quarantined. 17 are trailing-window-only and 17 prior-only,
+-- and 14 performed real departures in the window that stayed clean -- 8V BTI-VEE has 5 clean
+-- prior-window departures. 8V's own 22 split 13 trailing / 9 prior. The property they all share
 -- is narrower and exact: the window that DECIDES the category was wholly quarantined, so no
--- category could be assigned. #105's 34 groups are all-quarantined and satisfy both readings;
+-- category could be assigned. #105's groups are all-quarantined and satisfy both readings;
 -- these satisfy only the second, so the shared sentence has to be the second.
 --
--- SEPARATELY, and NOT this field: 87 of the drawn carrier-routes touch at least one quarantined
--- row in EITHER window without being wholly quarantined -- 77 of them downgauged, where a
+-- SEPARATELY, and NOT this field: 83 of the drawn carrier-routes touch at least one quarantined
+-- row in EITHER window without being wholly quarantined -- 72 of them downgauged, where a
 -- partially quarantined window shifts the very gauge ratio that assigns the category. Those arcs
 -- ARE drawn and ARE counted; their measures are computed from the non-quarantined remainder,
 -- which is what CLAUDE.md's quarantine rule requires. Both windows are counted because both
 -- participate in every category decision -- added and dropped each test one window for absence
 -- and read the other for measures, and downgauged reads both.
 --
--- ONE CARRIER LOSES THIS COUNT ENTIRELY, and it is a live page, not a hypothetical.
--- undrawable_routes rides on arc rows, and carrierDiff.ts returns [] when there are none, so a
--- carrier with wholly-quarantined windows and NO categorized arc drops it on the floor -- the
--- exact "no trace" this count exists to prevent. Measured across all 114 carrier codes: exactly
--- one is in that state, F4 (21615, Air Flamenco), with 3 undrawable carrier-routes and 0 arcs.
+-- THE COUNT MUST NOT RIDE ON AN ARC ROW. A carrier can have wholly-quarantined windows and NO
+-- categorized arc, and a count read off arc rows is lost for exactly that carrier -- the "no
+-- trace" it exists to prevent. Measured across all 114 carrier codes: NONE is in that state on
+-- this warehouse, and one is a single arc away from it -- F4 (21615, Air Flamenco), 3 undrawable
+-- carrier-routes beside 1 arc, a downgauged CPX-JRV that fell 0.048 seats per departure. Which
+-- carriers are in it moves with the window; that some carrier can be is a property of the query.
 --
 -- #105 HAS THE SAME CASE AND SOLVES IT, and the reason that solution does not port is structural
 -- rather than a difference of care. carrierTypeNetwork.ts refuses to return null when quarantine
@@ -396,17 +402,18 @@
 --
 -- SO IT IS HOISTED OFF THE PANELS ENTIRELY. fetchCarrierDiff returns
 -- `{ panels, quarantinedRoutes }`, and the count rides on the record where a carrier-wide fact
--- belongs. That fixes both disclosed defects at once: F4 gets its count with no panel to hang it
--- on, and 8V's 19 are stated once rather than on each of its three faces, where a reader summing
--- the small multiple would count 57. Each panel now passes 0 for SegmentMapInput's required
--- field, which is true of it -- no route of THAT category went undrawn -- and renders no footer
+-- belongs. That closes both defects at once: a carrier with no arc keeps its count with no panel to
+-- hang it on, and 8V's 22 are stated once rather than on each of its three faces, where a reader
+-- summing the small multiple would count 66. Each panel passes 0 for SegmentMapInput's
+-- required field, which is true of it -- no route of THAT category went undrawn -- and renders no
+-- footer
 -- sentence, since segmentMap.ts's quarantinedNote returns null at 0.
 --
 -- A THIRD GROUP REACHES NO COUNT AT ALL, and this section would read as exhaustive without it:
--- 1 carrier-route is BOTH wholly quarantined AND same-airport -- `2NQ`'s STT-STT, wholly
--- quarantined in the prior window. `undrawable_routes` carries `route_key_low <> route_key_high`,
--- so it is not an arc, not in category_total, not in same_airport_seats and not in
--- undrawable_routes either. It is the
+-- 2 carrier-routes are BOTH wholly quarantined AND same-airport -- `5V`'s FAI-FAI, in the
+-- trailing window, and `2NQ`'s STT-STT, in the prior one. `undrawable_routes` carries
+-- `route_key_low <> route_key_high`, so neither is an arc, nor in category_total, nor in
+-- same_airport_seats, nor in undrawable_routes. It is the
 -- "vanish with no trace" this field exists to prevent. Left that way deliberately: counting it in
 -- undrawable_routes would state it on a map face as a route that could not be drawn, when the
 -- reason it cannot be drawn is that it is not a route -- two different absences summed into
@@ -518,7 +525,7 @@ panel AS (
         -- it from `categorized`. It was the column the pre-anchor query sourced dataset_end_month
         -- from, so leaving it on an arc row would make `a.dataset_end_month` -> `r.t12_end_month`
         -- a one-token edit that compiles and silently reverts the asOf guard to arc-conditional --
-        -- i.e. skipped for the 48 of 114 carriers with no arc. Removing the column removes the
+        -- i.e. skipped for the 46 of 114 carriers with no arc. Removing the column removes the
         -- re-source path.
         CASE WHEN category = 'dropped' THEN p12_start_month ELSE t12_start_month END AS window_start_month,
         CASE WHEN category = 'dropped' THEN p12_end_month   ELSE t12_end_month   END AS window_end_month,
@@ -591,12 +598,11 @@ ranked AS (
 ),
 -- EXACTLY ONE ROW, ALWAYS -- `windows` has one row and the scalar subquery is a bare aggregate.
 -- That is what makes the two carrier-wide facts below reachable even when the carrier has no
--- drawable arc at all. F4 (21615) has 3 wholly-quarantined-window carrier-routes and zero arcs;
--- before this anchor existed the query returned no rows for it and the count was lost on the
--- floor -- the exact "no trace" it exists to prevent -- and there was nothing for a page-level
--- disclosure to be built FROM, so deferring it foreclosed the remedy in the one case that needed
--- it. `dataset_end_month` rides here for the same reason: read off an arc row it could only be
--- checked when arcs existed, which left the asOf guard silently inactive on 48 of the 114 carrier
+-- drawable arc at all: without this anchor the query returns no rows for such a carrier, its
+-- count is lost -- the exact "no trace" it exists to prevent -- and there is nothing for a
+-- page-level disclosure to be built FROM. `dataset_end_month` rides here for the same reason:
+-- read off an arc row it could only be checked when arcs existed, which left the asOf guard
+-- silently inactive on 46 of the 114 carrier
 -- codes.
 anchor AS (
     SELECT

@@ -41,7 +41,7 @@ export function farEndpoints(rows: RouteEndpointRow[], subjectId: number): numbe
 }
 
 /** Measured ceiling (M7 Task 8), not a guess: over the trailing 12 months, the worst
- * fact-present airport by distinct-route count is ORD (13930) at 268 -- checked over every
+ * fact-present airport by distinct-route count is ORD (13930) at 273 -- checked over every
  * airport, not assumed from ORD alone. 1,000 clears that ~3.7x; NetworkMapInput carries no
  * truncation field (unlike endpoints.ts's tables), so a future refresh crossing this needs a
  * fresh measurement and a limit raise, not a silent undercount -- `runPivot`'s LIMIT would
@@ -51,7 +51,7 @@ export function farEndpoints(rows: RouteEndpointRow[], subjectId: number): numbe
  * pair sorts LAST: `pivot_route.sql` orders `seats DESC` and DuckDB places NULLs last under DESC
  * (checked, not recalled), so such a pair is the FIRST row a LIMIT would drop. The count is
  * therefore exact only while a result is under this ceiling. It is nowhere near it today -- the
- * worst affected airport over the trailing 12 is GAL at 27 route pairs against a limit of 1,000
+ * worst affected airport over the trailing 12 is RDM at 29 route pairs against a limit of 1,000
  * -- and the fix is the same one this comment already prescribes: re-measure and raise, never
  * quietly under-report. */
 export const AIRPORT_NETWORK_LIMIT = 1000;
@@ -183,9 +183,10 @@ export interface ClassifiedRoutes {
  * different states:
  *
  *   seats IS NULL   every filing on the pair was quarantined -- the sums are unknowable, NOT
- *                   zero. Measured over the trailing 12 at route grain: 11 such pairs, every
- *                   one quarantined `zero_seats` and every one having PERFORMED a departure
- *                   (departures_performed = 1 on all 11). THEY FLEW. Counted in
+ *                   zero. Measured over the trailing 12 at route grain: 15 such pairs, 14
+ *                   quarantined `zero_seats` and one (ESD-RNT) `load_factor_gt_1`, every one
+ *                   having PERFORMED a departure (3 on DCK-HUS and KBC-WBQ, 1 on the other
+ *                   13). THEY FLEW. Counted in
  *                   `quarantinedRoutes` and surfaced, never drawn and never discarded.
  *   seats = 0       the pair was filed and genuinely carried nothing. A real measurement,
  *                   drawn exactly as it was before #114.
@@ -193,8 +194,8 @@ export interface ClassifiedRoutes {
  * Before #114 both reached `Number(row.seats ?? 0)` and became the same arc: 0 seats, 0
  * departures, below the departure floor, dotted and muted -- "barely flown", which is a positive
  * claim the data does not support for the first group. `/airport/BTT` drew `UMT` that way, and
- * for `JZM` and `OQZ` the quarantined pair is the airport's ENTIRE trailing-12 network,
- * so the page's only arc was the fabricated one.
+ * for an airport like `LNI`, where the quarantined pair is the ENTIRE trailing-12 network, the
+ * page's only arc would be the fabricated one.
  *
  * SAME-AIRPORT IS TESTED FIRST, and the order is load-bearing rather than incidental. A filing
  * whose two endpoints are one airport is not a route the airport served, whatever its
@@ -204,9 +205,8 @@ export interface ClassifiedRoutes {
  * that could tell the two orders apart: `VEE` carried BOTH a wholly-quarantined route pair
  * (`BTI-VEE`) and a wholly-quarantined same-airport pair (`VEE-VEE`), so it had to report 1, not
  * 2 -- every other affected airport reported the same number under either order. No airport in
- * the current trailing 12 (2025-07 -> 2026-06) combines both states any more -- `VEE-VEE` flew
- * for real in 2026-06 -- so that fixed window is what still proves the ordering, not a live page
- * today.
+ * the current trailing 12 (2025-10 -> 2026-09) combines both states -- `VEE-VEE` flew for real
+ * in 2026-06 -- so that fixed window is what proves the ordering, not a live page.
  *
  * A same-airport row with real numbers is NOT removed from `drawable` -- it stays, and
  * `renderNetworkMap` filters its polyline by code equality (`drawableSegments`). That is
@@ -336,7 +336,7 @@ export async function fetchAirportNetwork(
   const arcs: ArcDatum[] = drawable.map((row) => toArcDatum(row, coords));
 
   // NOT gated on `arcs.length === 0`. An airport whose entire window is one wholly-quarantined
-  // pair (`JZM`, `OQZ` over the trailing 12) has nothing to draw and something real to
+  // pair (`LNI` over the trailing 12) has nothing to draw and something real to
   // say, and returning null here would leave no trace that anything was filed at all -- the
   // failure `quarantinedRoutes` exists to prevent, and the same rule `DiffMap` follows for a
   // carrier with no drawable arc. `rows.length === 0` -- the airport filed NOTHING in the

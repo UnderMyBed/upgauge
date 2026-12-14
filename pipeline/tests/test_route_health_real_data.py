@@ -32,12 +32,12 @@ def con():
 
 # completion_capped mirrors 200_mart_route_health.sql's own CASE guard, not a bare least():
 # DuckDB's least(NULL, 1.5) returns 1.5 (ignores NULL rather than propagating it), which
-# fabricates a completion rate for the 93 carrier-route pairs with no filed schedule -- the
+# fabricates a completion rate for the 99 carrier-route pairs with no filed schedule -- the
 # same NULL trap the mart SQL's comment on `completion_capped` documents. A bare least() here
-# would pollute this axis's population avg/stddev with 93 fabricated 1.5s before the outer
+# would pollute this axis's population avg/stddev with 99 fabricated 1.5s before the outer
 # `WHERE health_score IS NOT NULL` ever drops those rows (they are dropped too late --
 # the window functions already ran over the polluted population). Confirmed: this guarded
-# form reconstructs the stored health_score to within 1.58e-14 over every scored row;
+# form reconstructs the stored health_score to within 2e-14 over every scored row;
 # the unguarded form does not.
 COMPLETION_CAPPED = (
     "CASE WHEN completion_factor IS NULL THEN NULL ELSE least(completion_factor,1.5) END"
@@ -78,7 +78,7 @@ def test_all_four_axes_carry_comparable_weight(con):
     finding). The shipped five-axis composite's components ranged from 0.575 to 0.023 mean |z|
     -- a 25.0x spread on nominally equal weights, because three were unbounded ratios whose own
     outliers inflated their own denominators; re-deriving the same computation from raw columns
-    under the four-axis, logged choice shows the spread holds at 1.55x. For the guarantee that
+    under the four-axis, logged choice shows the spread holds at 1.26x. For the guarantee that
     the MART'S OWN SQL actually implements this axis choice, see
     test_health_score_reconstructs_from_its_own_axes below."""
     lf, gauge, freq, completion = con.execute(AXES).fetchone()
@@ -90,20 +90,23 @@ def test_the_three_null_reasons_keep_their_measured_sizes(con):
     """docs/product/features.md carries a standing UI requirement that a NULL health_score
     never render as 'unhealthy', because all three groups are NULL for data-availability
     reasons. The sizes are what tell us the model still holds."""
-    total, scored, no_prior, no_schedule, neither = con.execute("""
+    total, scored, no_prior, no_schedule, unmeasured_prior, neither = con.execute("""
         SELECT
             count(*),
             count(health_score),
             count(*) FILTER (WHERE health_score IS NULL AND p12_months_present = 0),
             count(*) FILTER (WHERE health_score IS NULL AND completion_factor IS NULL),
             count(*) FILTER (WHERE health_score IS NULL
-                             AND p12_months_present <> 0 AND completion_factor IS NOT NULL)
+                             AND p12_months_present >= 1 AND lf_p12 IS NULL),
+            count(*) FILTER (WHERE health_score IS NULL AND p12_months_present >= 1
+                             AND lf_p12 IS NOT NULL AND completion_factor IS NOT NULL)
         FROM mart_route_health
     """).fetchone()
-    assert (total, scored) == (5675, 5314)
-    assert (no_prior, no_schedule) == (281, 93)
-    assert neither == 0  # every NULL has one of the two live reasons
-    assert no_prior + no_schedule - (total - scored) == 13  # the documented overlap
+    assert (total, scored) == (5668, 5280)
+    assert (no_prior, no_schedule, unmeasured_prior) == (303, 99, 1)
+    assert neither == 0  # every NULL has one of the three reasons
+    # the documented overlap
+    assert no_prior + unmeasured_prior + no_schedule - (total - scored) == 15
 
 
 Z_COLUMNS = f"""
@@ -126,7 +129,7 @@ def test_the_clamp_binds_on_a_real_minority(con):
     it verifies the clamp THRESHOLD's effect on the data, not that the mart's SQL applies any
     clamp at all -- it passes unchanged even if the mart's clamp is deleted entirely (Task 2
     review finding; test_health_score_reconstructs_from_its_own_axes below is the one coupled
-    to the mart). 298 of 5,314 is the measured middle: a clamp that fires on zero rows would be
+    to the mart). 288 of 5,280 is the measured middle: a clamp that fires on zero rows would be
     decoration, one that fires on all of them would be a rank transform wearing a z-score's
     name."""
     clamped = con.execute(f"""
@@ -134,7 +137,7 @@ def test_the_clamp_binds_on_a_real_minority(con):
         WHERE health_score IS NOT NULL
           AND (abs(z_lf) > 3 OR abs(z_gauge) > 3 OR abs(z_freq) > 3 OR abs(z_completion) > 3)
     """).fetchone()[0]
-    assert clamped == 298
+    assert clamped == 288
 
     # NOT GENERATED, and the reason is a structural rule rather than a preference (#148).
     # Generating this figure into stats_counts.sql needs the four-axis z-derivation a THIRD
@@ -149,14 +152,14 @@ def test_the_clamp_binds_on_a_real_minority(con):
 
 
 def test_no_axis_survives_the_clamp_unbounded(con):
-    """The observed maximum |health_score| is 2.33923 against a construction bound of 3.0
-    (four axes, each clamped to 3, weighted 0.25). Unclamped, VD CPX-VQS reaches z_gauge
-    -18.18 on this warehouse."""
+    """The observed maximum |health_score| is 2.36660 against a construction bound of 3.0
+    (four axes, each clamped to 3, weighted 0.25). Unclamped, 2E KEB-SOV reaches
+    z_completion -22.69 on this warehouse."""
     worst = con.execute(
         "SELECT max(abs(health_score)) FROM mart_route_health WHERE health_score IS NOT NULL"
     ).fetchone()[0]
     assert worst <= 3.0
-    assert worst == pytest.approx(2.33923, abs=1e-4)
+    assert worst == pytest.approx(2.36660, abs=1e-4)
 
 
 def test_health_score_reconstructs_from_its_own_axes(con):
@@ -166,7 +169,7 @@ def test_health_score_reconstructs_from_its_own_axes(con):
     sql/02_marts/200_mart_route_health.sql stops matching that formula, whether the break is in
     which columns feed an axis (e.g. reverting to raw capacity_delta/frequency_delta instead of
     the logged ratios) or in whether the clamp is applied at all. Measured max |residual|
-    1.58e-14 across all 5,314 scored rows -- floating-point noise, not a near-match."""
+    under 2e-14 across all 5,280 scored rows -- floating-point noise, not a near-match."""
     max_residual = con.execute(f"""
         SELECT max(abs(health_score - 0.25 * (
               greatest(least(z_lf,         3), -3)
@@ -198,7 +201,7 @@ def test_death_watch_leads_with_routes_that_are_actually_dying(con):
 def test_the_gauge_floor_excludes_the_bush_and_sightseeing_operators(con):
     """THE reason Empty Planes needs a floor. Without gauge_t12 >= 50 the leaderboard is
     Alaska bush freight and a Grand Canyon sightseeing operator flying 4-to-6-seat aircraft --
-    GCH 1G4-BLD leads at LF 0.0000 on gauge 5.98. The preset is billed as the hook; it implies
+    GCH 1G4-BLD leads at LF 0.0000 on gauge 5.93. The preset is billed as the hook; it implies
     a mainline wasting capacity and delivers cargo runs.
 
     Asserting 'the top row has a low load factor' passes on the BROKEN version too. Asserting
@@ -227,7 +230,7 @@ def test_the_gauge_floor_excludes_the_bush_and_sightseeing_operators(con):
 
 
 def test_same_airport_rows_are_excluded_from_the_presets(con):
-    """5 of 5,675 mart rows are same-airport, and 3 of the 5 rows at lf_t12 = 0 are among
+    """5 of 5,668 mart rows are same-airport, and 3 of the 5 rows at lf_t12 = 0 are among
     them. The filings are real, but a ROUTE leaderboard listing ATW-ATW reads as a bug."""
     same = con.execute(
         "SELECT count(*) FROM mart_route_health WHERE route_key_low = route_key_high"
@@ -242,30 +245,51 @@ def test_same_airport_rows_are_excluded_from_the_presets(con):
 # --------------------------------------------------------------------------------------------
 
 
+def _trailing_12_flying(con, airline: int, low: int, high: int) -> tuple[int, float]:
+    """(months flown, departures performed) over the mart's own trailing window, read from the
+    fact table: a witness the mart REJECTS has no mart row to read its premise back from."""
+    return con.execute(
+        """
+        SELECT count(DISTINCT year_month) FILTER (departures_performed > 0),
+               coalesce(sum(departures_performed), 0)
+        FROM fct_route_month
+        WHERE (op_airline_id, route_key_low, route_key_high) = (?, ?, ?)
+          AND year_month >= (SELECT any_value(t12_start_month) FROM mart_route_health)
+        """,
+        (airline, low, high),
+    ).fetchone()
+
+
 def test_the_floor_is_a_monthly_rate_not_a_trailing_12_sum(con):
     """THE bug this change exists to kill: `t12_departures_performed >= 30` compared a
     twelve-month SUM against a per-month floor, so a carrier-route flying 2.5 departures a
     month cleared it -- the most lenient surviving instance of the defect #134 closed
     everywhere else.
 
-    Named witness, not a count: `20330 10241-10304` filed 30 departures across 12 months
-    flown, exactly 2.5 a month -- the most lenient rate the old gate admitted, TIED with
-    `20331 15478-15794` at the same 30 over the same 12. "The single most lenient row" would be
-    wrong; either witness serves, and naming the tie is what stops a future edit from picking the
-    other one and thinking it found a discrepancy. Reverting the gate to `>= 30` puts both back
-    and reddens THIS test.
+    Named witness, not a count: `20304 10693-13487` flew 30 departures across 12 months, exactly
+    2.5 a month -- the most lenient rate a flat `>= 30` admits. Reverting the gate to `>= 30`
+    puts it back and reddens THIS test.
+
+    THE WITNESS'S PREMISE IS ASSERTED, because the window moves under it. A pair that slips to
+    29 departures is rejected by the flat gate too, so `sparse == 0` goes on passing while the
+    test stops telling the two gates apart.
 
     The dense control is not decoration -- it is what stops the assertion from passing on a
     mart that admits nothing at all, which a broken floor could easily produce. `20455
-    10299-11555` runs 18,071 departures over 11 months (1,643 a month) and must survive any
+    10299-11555` runs 22,401 departures over 12 months (1,867 a month) and must survive any
     floor that deserves the name.
     """
+    flown, departures = _trailing_12_flying(con, 20304, 10693, 13487)
+    assert 30 <= departures < 30 * flown, (
+        f"20304 10693-13487 flew {departures} departures over {flown} months, so a flat >= 30 "
+        "and the monthly rate agree about it and this test proves nothing -- move the witness"
+    )
     sparse = con.execute("""
         SELECT count(*) FROM mart_route_health
-        WHERE op_airline_id = 20330 AND route_key_low = 10241 AND route_key_high = 10304
+        WHERE op_airline_id = 20304 AND route_key_low = 10693 AND route_key_high = 13487
     """).fetchone()[0]
     assert sparse == 0, (
-        "20330 10241-10304 flew 30 departures over 12 months (2.5/month) and is admitted -- "
+        "20304 10693-13487 flew 30 departures over 12 months (2.5/month) and is admitted -- "
         "the gate is comparing a trailing-12 sum against a monthly floor"
     )
     dense = con.execute("""
@@ -281,21 +305,35 @@ def test_the_floor_divides_by_months_flown_not_months_filed(con):
     would put a second, subtly different definition of "active months" in the tree, which is
     the defect #134 exists to close, reintroduced by its own fix.
 
-    Two named witnesses, because exactly two carrier-routes in the warehouse have an admission
-    OUTCOME that differs between the two denominators -- a fixture drawn anywhere else cannot
-    tell them apart:
+    Two named witnesses, drawn from the few carrier-routes whose admission OUTCOME differs
+    between the two denominators -- a fixture drawn anywhere else cannot tell them apart:
 
-      20253 12478-13541   filed 12 months, FLEW 7,  296 departures.  296 >= 30*7 but < 30*12
-      20253 10721-11615   filed  9 months, FLEW 3,  148 departures.  148 >= 30*3 but < 30*9
+      20452 11618-14685   filed 11 months, FLEW 10, 322 departures.  322 >= 30*10 but < 30*11
+      20253 10721-11615   filed 12 months, FLEW 3,  143 departures.  143 >= 30*3  but < 30*12
 
-    Both are real seasonal operations running at four to six times the floor while they ran.
+    That difference is asserted before the admission is, because a witness that comes to clear
+    both denominators is admitted either way and the test goes vacuous while staying green.
     Swapping `t12_months_flown` for `t12_months_present` in the gate drops both and reddens
     THIS test.
     """
+    for key in ((20452, 11618, 14685), (20253, 10721, 11615)):
+        flown, departures = _trailing_12_flying(con, *key)
+        filed = con.execute(
+            """
+            SELECT count(DISTINCT year_month) FROM fct_route_month
+            WHERE (op_airline_id, route_key_low, route_key_high) = (?, ?, ?)
+              AND year_month >= (SELECT any_value(t12_start_month) FROM mart_route_health)
+            """,
+            key,
+        ).fetchone()[0]
+        assert 30 * flown <= departures < 30 * filed, (
+            f"{key} filed {filed} months, flew {flown} and performed {departures}: both "
+            "denominators give it the same verdict, so it discriminates nothing -- move it"
+        )
     found = con.execute("""
         SELECT count(*) FROM mart_route_health
         WHERE (op_airline_id, route_key_low, route_key_high) IN (
-            (20253, 12478, 13541), (20253, 10721, 11615))
+            (20452, 11618, 14685), (20253, 10721, 11615))
     """).fetchone()[0]
     assert found == 2, (
         "a seasonal carrier-route running above the rate floor over the months it flew was "

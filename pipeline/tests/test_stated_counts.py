@@ -354,6 +354,44 @@ ANCHORED: dict[str, tuple[tuple[str, str], ...]] = {
         ("sql/02_marts/200_mart_route_health.sql", "rate for the {v} carrier-route"),
         ("sql/03_queries/watch_death_watch.sql", "{v} no filed schedule"),
     ),
+    "route_health_unmeasured_prior": (
+        ("app/src/app/watch/[preset]/page.tsx", "{v} whose every prior filing was quarantined"),
+        ("docs/data/model.md", "| Unmeasured prior window | {v} |"),
+        ("docs/product/features.md", "Unmeasured prior window — {v}"),
+        ("sql/03_queries/watch_death_watch.sql", "{v} whose every prior filing was quarantined"),
+        ("sql/03_queries/watch_gauge.sql", "{v} whose every prior-window filing was quarantined"),
+    ),
+    # SERVED COPY. ReEntryNote states these two subsets to every visitor of /watch/new-routes,
+    # and its own test and app/smoke.sh pin the same literals -- so before they were bound here,
+    # a refresh left the page, its test and the smoke gate all agreeing on last quarter's
+    # numbers, green.
+    "route_birth_rows": (
+        ("app/src/app/watch/[preset]/page.tsx", "{v} of {v} rows (100%)"),
+        ("docs/product/features.md", "{route_birth_reentries} of the {v} qualifying rows"),
+    ),
+    "route_birth_reentries": (
+        (
+            "app/src/app/watch/[preset]/page.tsx",
+            "{v} of the {route_birth_rows} qualifying pairs (",
+        ),
+        ("app/src/app/watch/[preset]/page.test.tsx", "{v} of the {route_birth_rows}"),
+        ("app/smoke.sh", "{v} of the {route_birth_rows}"),
+        ("app/src/lib/watch.ts", "{v} of the {route_birth_rows} qualifying rows"),
+        ("docs/design/system.md", "{v} of {route_birth_rows} qualifying rows"),
+        ("docs/product/features.md", "{v} of the {route_birth_rows} qualifying rows"),
+        ("sql/03_queries/watch_new_routes.sql", "{v} of the {route_birth_rows} qualifying rows"),
+    ),
+    "route_birth_other_carrier": (
+        (
+            "app/src/app/watch/[preset]/page.tsx",
+            "unserved &mdash; {v} of the {route_birth_rows} (",
+        ),
+        ("app/src/app/watch/[preset]/page.test.tsx", "{v} of the {route_birth_rows}"),
+        ("app/smoke.sh", "{v} of the {route_birth_rows}"),
+        ("app/src/lib/watch.ts", "{v} of the {route_birth_rows}"),
+        ("docs/design/system.md", "{v} of {route_birth_rows} ("),
+        ("docs/product/features.md", "{v} of the {route_birth_rows} qualifying rows"),
+    ),
     "route_health_null_overlap": (
         ("app/src/app/watch/[preset]/page.tsx", "overlap {v}"),
         ("docs/data/model.md", "overcounts by {v}"),
@@ -424,13 +462,13 @@ ANCHORED: dict[str, tuple[tuple[str, str], ...]] = {
     # FULL window, and it had moved to 172.2 besides -- two different wrongnesses in one
     # number, neither visible to a gate. Every site now quotes the window it describes.
     "gauge_a321nxlr_full_low": (
-        ("app/src/app/aircraft/[name]/page.tsx", "B6's {v:.1f}"),
-        ("app/src/components/AircraftMixChart.test.tsx", "B6's {v:.1f}"),
-        ("app/src/components/AircraftMixChart.tsx", "B6's {v:.1f}"),
-        ("app/src/lib/chart/aircraftMix.ts", "B6 {v:.1f} seats per departure"),
-        ("app/src/lib/chart/aircraftMix.ts", "A321nXLR spans B6 {v:.1f}"),
-        ("docs/design/system.md", "| A321nXLR | B6 {v:.1f} |"),
-        ("docs/product/features.md", "B6 at {v:.1f} seats/departure"),
+        ("app/src/app/aircraft/[name]/page.tsx", "UA's {v:.1f}"),
+        ("app/src/components/AircraftMixChart.test.tsx", "UA's {v:.1f}"),
+        ("app/src/components/AircraftMixChart.tsx", "UA's {v:.1f}"),
+        ("app/src/lib/chart/aircraftMix.ts", "UA {v:.1f} seats per departure"),
+        ("app/src/lib/chart/aircraftMix.ts", "A321nXLR spans UA {v:.1f}"),
+        ("docs/design/system.md", "| A321nXLR | UA {v:.1f} |"),
+        ("docs/product/features.md", "UA at {v:.1f} seats/departure"),
     ),
     "gauge_a321nxlr_full_high": (
         ("app/src/app/aircraft/[name]/page.tsx", "F9 fits {v:.1f} seats"),

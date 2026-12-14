@@ -377,7 +377,7 @@ async function runSlugLookup(file: string, slugs: string[]): Promise<Record<stri
  * naming the code rather than guessing.
  *
  * lookup_airport_by_code.sql's fact-presence filter is what makes a code unique today
- * (measured: 36 codes collide among all is_latest airports, 0 among fact-present ones -- see
+ * (measured: 39 codes collide among all is_latest airports, 0 among fact-present ones -- see
  * that file's header). But that invariant is data-dependent, not structural -- a future BTS
  * refresh could reintroduce a collision (a newly-closed airport whose code gets reused, for
  * instance), and this function's own header comment already promises to fail loudly rather
@@ -466,7 +466,7 @@ export async function airportCodesExist(codes: string[]): Promise<Set<string>> {
  * alone has three holders (`airline_id` 20384 and 20386, both "Pan American World Airways",
  * plus 20389 "Florida Coastal Airlines", an unrelated carrier that happens to share the code),
  * and the 404 must name all three or it is the same silent-pick failure the `AUS` lookup
- * exists to refuse. 94 of the 1,543 codes with no fact-present holder name more than one
+ * exists to refuse. 95 of the 1,546 codes with no fact-present holder name more than one
  * airline this way; worst case is `PA`'s 3 (docs/data/invariants.md § Entity resolution).
  *
  * Holders are appended in driver row order, not deduplicated or sorted -- unlike

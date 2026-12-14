@@ -66,7 +66,7 @@ actually bought; the rest are as surveyed, so compare currencies before re-ranki
 | Option | Cost | Resources | Assessment |
 |---|---|---|---|
 | **Hetzner `cx23`** | **$6.49/mo** (+$0.60 IPv4) | 2 vCPU / 4GB / 40GB NVMe / 20TB | **Chosen.** Best RAM-per-dollar from a reputable host. Always-on, no cold start. EU regions only; the nearest US equivalent, `cpx21`, is $37.49/mo. |
-| **Google Cloud Run** | **$0** at this traffic | container, scale-to-zero | **Strongest $0 option.** Free tier: 2M req + 180k vCPU-s + 360k GiB-s/mo. Container-based, so it *passes* the portability test. Cold start is the risk — a baked-in image is fat, and under the catalog-over-Parquet shape it's `data/parquet/` (96 MB over the full 2015–2026 window; not the thin `.duckdb` catalog file) driving that image size. Free tier is per-*account*, not per-project; `us-central1/east1/west1` only. |
+| **Google Cloud Run** | **$0** at this traffic | container, scale-to-zero | **Strongest $0 option.** Free tier: 2M req + 180k vCPU-s + 360k GiB-s/mo. Container-based, so it *passes* the portability test. Cold start is the risk — a baked-in image is fat, and under the catalog-over-Parquet shape it's `data/parquet/` (100 MB over the full 2015–2026 window; not the thin `.duckdb` catalog file) driving that image size. Free tier is per-*account*, not per-project; `us-central1/east1/west1` only. |
 | **Self-host + Cloudflare Tunnel** | **$0** | whatever you own | Underrated: `cloudflared` is free and unlimited, needs no open ports or static IP, and the domain is already required to be on Cloudflare, so it composes. Trades cash for home uptime/power/ISP risk. |
 | Contabo VPS 10 | ~€4.50/mo | 8GB | Most RAM per euro found. Weaker reliability reputation — the tradeoff is real. |
 | Oracle Cloud Always Free | $0 | ARM Ampere A1 | Free-tier A1 cut to 2 OCPU / 12GB in June 2026; reclamation risk. Fine as a $0 mirror, not the only copy. |
@@ -88,46 +88,46 @@ portability. Measure Cloud Run's cold start with the real image before committin
 **A hybrid stays available:** prerender the finite entity sets as static, keep the server for
 route pages and the Explorer. An optimization, not a v0 requirement — but the sets are small
 enough that it stays on the table. Measured against `fct_segment_month`, quarantined rows
-excluded, trailing 12 (2025-05 → 2026-04) and all-time (2015-01 → 2026-04):
+excluded, trailing 12 (2025-10 → 2026-09) and all-time (2015-01 → 2026-09):
 
 | Entity | trailing 12 | all-time |
 |---|---|---|
-| airports (`origin` **or** `dest`) | 749 | 1,041 |
-| carriers | 70 | 114 |
-| aircraft types | 74 | 110 |
+| airports (`origin` **or** `dest`) | 751 | 1,050 |
+| carriers | 68 | 114 |
+| aircraft types | 70 | 111 |
 
 **These `all-time` numbers are quarantine-EXCLUDED, which makes them the wrong universe for the
 sitemap** — do not quote them as "how many entity pages exist." A quarantined row
 (`load_factor > 1.0`, CLAUDE.md) is still a real filing and its page still 200s, so excluding it
 silently undercounts. `docs/product/scope.md` § D2 has the number that answers "how many entity
-pages get indexed" — `/sitemap.xml`, **quarantine-INCLUDED**: 1,049 airports, 114 carriers, 110
-aircraft, 22,635 routes, **23,913** total (which includes `/watch` and its four presets — not
+pages get indexed" — `/sitemap.xml`, **quarantine-INCLUDED**: 1,054 airports, 114 carriers, 111
+aircraft, 22,947 routes, **24,231** total (which includes `/watch` and its four presets — not
 entity pages, and not part of this table's breakdown).
 
-Airports and carriers happen to land close to those figures (1,041 vs. 1,049; 114 both ways — no
-fact-present carrier's entire row history is quarantined). **Aircraft types' `110` here is a
-different count entirely, and its match to the sitemap's `110` is coincidence, not agreement:**
-this row counts distinct BTS `aircraft_type` CODES, quarantine excluded (112 all-time, 110 once
+Airports and carriers happen to land close to those figures (1,050 vs. 1,054; 114 both ways — no
+fact-present carrier's entire row history is quarantined). **Aircraft types' `111` here is a
+different count entirely, and its match to the sitemap's `111` is coincidence, not agreement:**
+this row counts distinct BTS `aircraft_type` CODES, quarantine excluded (113 all-time, 111 once
 quarantine-only codes drop out); the sitemap counts distinct URL-routable SLUGS, quarantine
-included (112 fact-present codes → 111 short names → 110 once the ambiguous `CE-180` is
+included (113 fact-present codes → 112 short names → 111 once the ambiguous `CE-180` is
 excluded, `sql/03_queries/sitemap_aircraft.sql`). **Never key a build list on this table's
 counts — re-derive them the way the sitemap does.** They are computed independently and drift
 the moment either side changes.
 
-The three page types together are ~1,265 all-time URLs, three orders of magnitude below the
+The three page types together are ~1,275 all-time URLs, three orders of magnitude below the
 20,000-file cap above and nowhere near a build-time problem. Route pages are the set that is not
-finite in the same sense — **22,635** undirected pairs — which is why the split is entity pages
+finite in the same sense — **22,947** undirected pairs — which is why the split is entity pages
 static, routes served.
 
-**22,635 and 23,167 are both real and answer different questions.** 23,167 is
-same-airport-INCLUSIVE; 22,635 excludes the 532 same-airport pairs (`docs/data/invariants.md`
+**22,947 and 23,483 are both real and answer different questions.** 23,483 is
+same-airport-INCLUSIVE; 22,947 excludes the 536 same-airport pairs (`docs/data/invariants.md`
 § Route identity). A same-airport "route" has no `/route/<pair>` page at all — `routePair.ts`
-404s it as "not a route between two airports" — so only 22,635 belongs in a count of pages.
+404s it as "not a route between two airports" — so only 22,947 belongs in a count of pages.
 
-**Count airports at both endpoints, or the number is wrong by a third.** Origin-only gives 741
-/ 993, and that is not a rounding difference: it is the same silent halving
-`../product/features.md` measures on `/airport/SEA` (26,710,000 seats against 53,373,806 over
-this section's 2025-05 → 2026-04 window). A prerender list built from
+**Count airports at both endpoints, or the number is wrong by a third.** Origin-only gives 744
+/ 1,002, and that is not a rounding difference: it is the same silent halving
+`../product/features.md` measures on `/airport/SEA` (26,749,602 seats against 53,453,605 over
+the same trailing 12). A prerender list built from
 `origin_airport_id` alone would simply never emit pages for the 48 airports that only ever
 appear as destinations.
 
@@ -198,7 +198,7 @@ two most expensive per-request.
 
 ## Portability test
 
-**The deployable artifact is `upgauge.duckdb` *plus* `data/parquet/` (96 MB, measured
+**The deployable artifact is `upgauge.duckdb` *plus* `data/parquet/` (100 MB, measured
 `du -sh data/parquet` over the full 2015–2026 window; it grows with the window), not the
 `.duckdb` file alone.** As built, the catalog is views over
 *relative* Parquet paths — it carries almost no data itself — so it behaves identically
@@ -1368,7 +1368,7 @@ Both patterns are measured against the real catalog rather than guessed, and bot
 | key | pattern | measured against |
 |---|---|---|
 | `carrier` | `[A-Z0-9]{2,3}` | every one of `dim_carrier`'s distinct codes, all 114 fact-present ones included — zero lower-case, none longer than 3 |
-| `type` | `[A-Z0-9-]{1,12}` | every `slugFor(short_name)` over `dim_aircraft_type`, all 111 fact-present slugs included — none longer than 8 |
+| `type` | `[A-Z0-9-]{1,12}` | every `slugFor(short_name)` over `dim_aircraft_type`, all 112 fact-present slugs included — none longer than 8 |
 
 `mapFilter.test.ts` sweeps both against the live catalog *through the resolver*, so a BTS refresh
 shipping a four-character carrier code fails a test rather than silently refusing a real entity on
@@ -1635,7 +1635,7 @@ The carrier and aircraft rows were measured in the same run as the `lookup_airpo
 row above, which reproduced at 8.5–9.1 ms — so they are comparable rather than merely adjacent. Both are
 cheaper than the airport lookup because they probe a single fact column instead of a union of
 two; both use `IN (SELECT DISTINCT col …)` rather than the plain `IN (SELECT col …)` for the
-same reason `UNION` beat `UNION ALL` there — 114 and 112 distinct probe values against 3.36 M.
+same reason `UNION` beat `UNION ALL` there — 114 and 113 distinct probe values against one per fact row.
 
 **`/route` runs TWO pivots, and the second one is the larger.** Measured **in-process**, through
 `runPivot`/`fetchAircraftMix` against the built database on `/route/JFK-LAX`, warm, median of
@@ -2329,10 +2329,10 @@ about it are easy to get wrong, and all four matter here:
 
   **And the other new axis, bounded but large: the newly CACHEABLE filtered URLs.** The entry
   above is about values that are *refused*. A value that RESOLVES is a cacheable 200, and #106
-  multiplies the site's cacheable surface: 114 fact-present carrier codes x 110 admissible
-  aircraft slugs (111 minus `CE-180`, which is ambiguous and therefore never cacheable) is 12,540
-  URLs on `/carrier/:code`, and the same product again on `/aircraft/:name` — **25,080 new
-  cacheable URLs**, against the 23,913 the site has today. It roughly doubles them, and both
+  multiplies the site's cacheable surface: 114 fact-present carrier codes x 111 admissible
+  aircraft slugs (112 minus `CE-180`, which is ambiguous and therefore never cacheable) is 12,654
+  URLs on `/carrier/:code`, and the same product again on `/aircraft/:name` — **25,308 new
+  cacheable URLs**, against the 24,231 the site has today. It roughly doubles them, and both
   value sets are fully published in `sitemap.xml`, so enumerating the space needs no guessing.
   Each is an ~80 ms origin render on its first hit and again after every `s-maxage`, and the edge
   rule matches these paths since #113 — which caps how fast the space can be walked and does
@@ -2393,8 +2393,8 @@ about it are easy to get wrong, and all four matter here:
   Since #117 that bucket is shared with ordinary browsing of all four entity page types,
   `/route/` included — the most-shared page type on the site, and the widest this coupling has
   been. **The accepted consequences, stated rather than hedged.** First and
-  largest: this puts **23,908 of the 23,913 URLs `sitemap.xml` publishes (99.98%)** under a rule
-  that blocks past 1 req/s per `(ip.src, cf.colo.id)` and counts cache HITs — 22,635 of them
+  largest: this puts **24,226 of the 24,231 URLs `sitemap.xml` publishes (99.98%)** under a rule
+  that blocks past 1 req/s per `(ip.src, cf.colo.id)` and counts cache HITs — 22,947 of them
   route pages. The **five** URLs left outside are `/watch` and its four presets. The quantity
   this paragraph is about is the ENTITY total against the sitemap total; a share computed from
   the route count alone answers a different question and understates the coverage. `robots.ts`

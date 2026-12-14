@@ -8,8 +8,8 @@
 -- with it -- do not "simplify" it away. `is_latest` is scoped per airport_id's OWN seq
 -- chain, not per code, so two DIFFERENT airport_ids that happen to share a code can each
 -- carry their own is_latest = TRUE row at the same time. Measured against the built
--- database: 36 codes have more than one is_latest row. AUS is one: airport_id 10423 "Austin
--- - Bergstrom International" (69,132 traffic rows) AND airport_id 16440 "Robert Mueller
+-- database: 39 codes have more than one is_latest row. AUS is one: airport_id 10423 "Austin
+-- - Bergstrom International" (72,554 traffic rows) AND airport_id 16440 "Robert Mueller
 -- Municipal", closed since 1999 with zero traffic rows, both come back is_latest = TRUE. Fix
 -- round 1 on this task caught it after ship: without a fact-presence filter, whichever row
 -- the driver returns last wins the Map in resolve.ts, silently -- Robert Mueller today.
@@ -35,7 +35,7 @@
 -- file against the real database and diffs its result set against the EXISTS form's, over
 -- every is_latest code rather than a sampled pair. Variants tried and rejected, same method:
 -- `id IN (origins) OR id IN (dests)` 80 ms (two mark joins, no shared scan); `UNION ALL`
--- instead of `UNION` 21-22 ms (6.7 M probe values instead of 1,049 distinct ones).
+-- instead of `UNION` 21-22 ms (6.7 M probe values instead of 1,054 distinct ones).
 --
 -- Codes are matched case-insensitively so /route/jfk-lax resolves; the caller uppercases for
 -- the canonical URL.

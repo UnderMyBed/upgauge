@@ -65,8 +65,8 @@ describe("the other-endpoint airport, derived per row", () => {
   });
 
   it("reads the airport itself as the other endpoint on a same-airport filing", () => {
-    // Measured: fct_segment_month really carries origin = dest rows -- 17 at SEA alone over
-    // the trailing 12 months, 12,015 seats (docs/data/invariants.md § Route identity has the
+    // Measured: fct_segment_month really carries origin = dest rows -- 15 at SEA alone over
+    // the trailing 12 months, 11,805 seats (docs/data/invariants.md § Route identity has the
     // full window x quarantine table). Both columns equal the subject airport, so either
     // branch of `otherEndpoint` must return it, not throw and not return undefined.
     const rows = toEndpointRows(
@@ -109,12 +109,12 @@ describe("the traffic query", () => {
 });
 
 // fetchAirportMix is ONE `endpoint_airport_id`-filtered pivot as of M7 Task 3 (no union), and
-// nothing about the rendered chart can see a 36,736-seat error in a 555-million-seat total. So
+// nothing about the rendered chart can see a 39,214-seat error in a 571-million-seat total. So
 // it is checked here, against the warehouse, where the exact figure is available. Measured for
-// SEA (14747) over 2015-01..2026-06:
+// SEA (14747) over 2015-01..2026-09:
 //
-//   seats   origin OR dest 555,462,755   origin only 277,849,048   naive origin + dest 555,499,491
-//   cells   2,932 distinct (month, aircraft type) groups
+//   seats   origin OR dest 570,858,732   origin only 285,550,036   naive origin + dest 570,897,946
+//   cells   3,000 distinct (month, aircraft type) groups
 //
 // THE MEASURES ARE QUARANTINE-FILTERED AND THE GROUPING IS NOT, and the two must not be
 // conflated: every meta_pivot_measures expression carries `FILTER (WHERE NOT is_quarantined)`,
@@ -123,10 +123,10 @@ describe("the traffic query", () => {
 // "retain the row, flag it" rule reaching the pivot, not an inconsistency.
 //
 // At SEA it is measurable in both directions: 13 quarantined rows carry 16 departures and ZERO
-// seats, so the departures total is 3,983,291 rather than the raw 3,983,307 while seats are
-// identical either way, and the cell count is 2,932 rather than the 2,926 a quarantine-filtered
+// seats, so the departures total is 4,086,744 rather than the raw 4,086,760 while seats are
+// identical either way, and the cell count is 3,000 rather than the 2,994 a quarantine-filtered
 // grouping would give. A re-derivation that applies the filter to both, or to neither, agrees
-// with this fixture on seats and disagrees on one of the other two. ORD (4,181) and ATL (3,644)
+// with this fixture on seats and disagrees on one of the other two. ORD (4,272) and ATL (3,720)
 // are identical under both filters, so only a SEA fixture can catch it.
 //
 // These figures do not depend on the M4d-era three-pivot union having become one pivot: the
@@ -138,14 +138,14 @@ describe("the chart's mix, against the warehouse", () => {
     const asOf = await dataAsOf();
     const mix = await fetchAirportMix(14747, "2015-01", asOf);
     // SUM semantics (#121): `MixRow.seats` is nullable, and `+` would coerce a NULL back to 0.
-    expect(mix.rows.reduce<number | null>((a, r) => addSum(a, r.seats), null)).toBe(555462755);
-    expect(mix.rows.reduce<number | null>((a, r) => addSum(a, r.departures), null)).toBe(3983291);
-    expect(mix.rows.length).toBe(2932);
+    expect(mix.rows.reduce<number | null>((a, r) => addSum(a, r.seats), null)).toBe(570858732);
+    expect(mix.rows.reduce<number | null>((a, r) => addSum(a, r.departures), null)).toBe(4086744);
+    expect(mix.rows.length).toBe(3000);
     expect(mix.truncated).toBe(false);
   });
 
   it("survives a truncated result rather than 500ing under a 30-day cache", async () => {
-    // The real limit is 10,000 and the measured worst case is 4,181 (ORD, below), so this
+    // The real limit is 10,000 and the measured worst case is 4,272 (ORD, below), so this
     // branch is unreachable from production data -- which is exactly why the limit is an
     // argument.
     const asOf = await dataAsOf();
@@ -157,13 +157,13 @@ describe("the chart's mix, against the warehouse", () => {
   it("leaves the WORST case in the database inside the row limit", async () => {
     // The headroom assertion, so a BTS refresh that approaches the bound fails a TEST rather
     // than degrading a page -- the treatment MAX_SLUG_SEPARATORS already gets. ORD (13930), not
-    // ATL: measured (month, aircraft type) group count over 2015-01..2026-06 is 4,181 at ORD,
-    // against ATL's 3,644 and SEA's 2,932 -- checked against every airport in the database (the
-    // runner-up is LAX at 3,979), not assumed from ORD alone.
+    // ATL: measured (month, aircraft type) group count over 2015-01..2026-09 is 4,272 at ORD,
+    // against ATL's 3,720 and SEA's 3,000 -- checked against every airport in the database (the
+    // runner-up is LAX at 4,073), not assumed from ORD alone.
     const asOf = await dataAsOf();
     const mix = await fetchAirportMix(13930, "2015-01", asOf);
     expect(mix.truncated).toBe(false);
-    expect(mix.rows.length).toBe(4181);
+    expect(mix.rows.length).toBe(4272);
   });
 });
 
@@ -208,9 +208,9 @@ describe("aggregating the traffic rows", () => {
   });
 
   it("counts destinations as the OTHER endpoints, excluding the airport itself", () => {
-    // The 17 same-airport filings at SEA are real activity and belong in the seat total, but
+    // The 15 same-airport filings at SEA are real activity and belong in the seat total, but
     // SEA is not one of its own destinations. Measured at SEA over the trailing 12 months:
-    // 143 distinct other-endpoint ids including itself, 142 excluding it.
+    // 146 distinct other-endpoint ids including itself, 145 excluding it.
     const totals = airportTotals(
       [
         row({ carrierId: 19930, endpointId: PDX, seats: 1 }),
@@ -244,11 +244,11 @@ describe("aggregating the traffic rows", () => {
 // because one of its thirty groups was quarantined would be the opposite error, and the page
 // already discloses the excluded rows by count and reason.
 //
-// Measured against upgauge.duckdb at max(year_month) = 2026-06, trailing 12 (2025-07..2026-06),
-// at the segment grain this page queries: 22 wholly-quarantined (carrier x origin x dest)
+// Measured against upgauge.duckdb at max(year_month) = 2026-09, trailing 12 (2025-10..2026-09),
+// at the segment grain this page queries: 25 wholly-quarantined (carrier x origin x dest)
 // groups, 0 partially NULL. Folded to the grain the table actually RENDERS -- one row per
-// operating carrier -- that is 4 unknowable rows on 4 pages (JZM, OQZ, STT, STX), and on JZM and
-// OQZ it is the airport's entire window, so the stat strip is unknowable too.
+// operating carrier -- that is 1 unknowable row on 1 page (LNI), and there it is the airport's
+// entire window, so the stat strip is unknowable too.
 // docs/data/invariants.md carries the rule and the figures.
 describe("an unknowable sum is not a zero", () => {
   it("keeps a NULL measure NULL rather than coercing it to 0", () => {
@@ -293,7 +293,7 @@ describe("an unknowable sum is not a zero", () => {
 
   it("reports the KNOWN sum for a carrier with one unknowable group among several", () => {
     // The over-correction guard. SQL NULL-poisoning semantics (`NULL + 5 = NULL`) would erase
-    // 25 of the 29 affected pages' real figures; SUM() semantics keep them, and the excluded
+    // 34 of the 35 affected pages' real figures; SUM() semantics keep them, and the excluded
     // filings are disclosed by the gutter and the foot's quarantined count instead.
     // MUTANT: make addSum return null when EITHER side is null -> this goes red.
     const rows = carrierRows([
@@ -307,7 +307,7 @@ describe("an unknowable sum is not a zero", () => {
   });
 
   it("leaves the airport's totals unknowable when every row it has is unknowable", () => {
-    // JZM and OQZ, measured: one pivot row each, wholly quarantined. The stat strip is
+    // LNI, measured: one pivot row, wholly quarantined. The stat strip is
     // fed by this function, so under the bug the whole page reads 0 seats / 0 departures.
     // MUTANT: restore `rows.reduce((a, r) => a + r.seats, 0)` -> this goes red.
     const totals = airportTotals(
@@ -427,9 +427,9 @@ describe("an unknowable sum is not a zero", () => {
 // folded row is the UNION of the groups' month sets, and neither `max()` (a lower bound) nor
 // `sum()` (a wild overcount) recovers it.
 //
-// Measured across every /airport page in the trailing 12 (3,444 folded carrier rows):
-// max() gives the wrong month count on 347 of them and the WRONG BELOW-FLOOR VERDICT on 23;
-// sum() flips 1,187. So the count comes from a SECOND pivot grouped by carrier alone, where
+// Measured across every /airport page in the trailing 12 (3,428 folded carrier rows):
+// max() gives the wrong month count on 351 of them and the WRONG BELOW-FLOOR VERDICT on 14;
+// sum() flips 1,177. So the count comes from a SECOND pivot grouped by carrier alone, where
 // SQL does the DISTINCT over the union directly, and these tests are what refuse the folds.
 // ---------------------------------------------------------------------------------------
 describe("the active-month count a folded carrier row carries", () => {
@@ -453,7 +453,7 @@ describe("the active-month count a folded carrier row carries", () => {
   it("is the union, so a carrier flying two half-years reads as twelve months, not six", () => {
     // The verdict-flipping shape, in miniature: 300 departures.
     //   union 12 months -> 25.0/mo -> BELOW FLOOR
-    //   max()  6 months -> 50.0/mo -> scored     <- the wrong answer 23 real rows would get
+    //   max()  6 months -> 50.0/mo -> scored     <- the wrong answer 14 real rows would get
     const rows = [
       row({ carrierId: 20304, endpointId: PDX, seats: 5000, departures: 150 }),
       row({ carrierId: 20304, endpointId: LAX, seats: 5000, departures: 150 }),

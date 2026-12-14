@@ -107,30 +107,34 @@ def test_route_health_measures_are_generated():
         "route_health_null_score",
         "route_health_no_prior_window",
         "route_health_no_schedule",
+        "route_health_unmeasured_prior",
         "route_health_null_overlap",
         "route_health_same_airport_rows",
+        "route_birth_rows",
+        "route_birth_reentries",
+        "route_birth_other_carrier",
     ):
         assert isinstance(measures.get(key), int), f"{key} is not a generated integer"
 
 
 def test_the_three_null_reasons_account_for_every_unscored_row():
     """The identity behind docs/data/model.md's "never sum them" warning, asserted rather than
-    restated: no_prior + no_schedule - overlap == null_score, and scored + null == rows. A
+    restated: no_prior + unmeasured_prior + no_schedule - overlap == null_score, and scored +
+    null == rows. A
     measure that drifted off its own predicate breaks one of these while still looking like a
     plausible number on its own."""
     m = json.loads(STATS_PATH.read_text())["measures"]
     assert m["route_health_scored"] + m["route_health_null_score"] == m["route_health_rows"]
     assert (
         m["route_health_no_prior_window"]
+        + m["route_health_unmeasured_prior"]
         + m["route_health_no_schedule"]
         - m["route_health_null_overlap"]
         == m["route_health_null_score"]
     ), (
-        "the two live NULL reasons no longer account for every unscored pair. The likeliest "
-        "cause is not a broken measure: docs/data/model.md warns that the THIRD reason -- a "
-        "prior window that is present but filed zero seats and zero departures -- is empty "
-        "today as a property of which 24 months are current, not structurally. If it has "
-        "reappeared, this identity needs its third term, not a fix."
+        "the three NULL reasons no longer account for every unscored pair, so a pair is "
+        "unscored for a reason docs/data/model.md does not name -- find it before touching a "
+        "measure."
     )
 
 
@@ -178,11 +182,11 @@ def test_each_page_count_equals_the_sitemap_query_it_mirrors(con):
     """The measure must count the pages the SITE SERVES, not merely something plausible.
 
     This exists because the arithmetic identities could not catch either of two real mutants.
-    Dropping `HAVING count(DISTINCT t.code) = 1` from sitemap_aircraft takes it from 110 to 111
+    Dropping `HAVING count(DISTINCT t.code) = 1` from sitemap_aircraft takes it from 111 to 112
     -- admitting CE-180, the ambiguous short name that renders a 404 rather than a page -- and
     every total still balanced, because the totals are sums of the very measure that moved.
     Adding `NOT is_quarantined` to sitemap_routes is the same shape of error in the opposite
-    direction (22,635 -> 22,604).
+    direction (22,947 -> 22,915).
 
     Comparing against the shipped query is the only assertion that distinguishes them: a measure
     that stops mirroring its query fails here, however self-consistent the artifact stays.
@@ -202,7 +206,7 @@ def test_route_order_halves_account_for_every_pair(con):
 
     Deriving the agreeing half made this vacuous: it moved with the disagreeing half, so
     reversing `a.code > b.code` to `<` left the suite green while the two figures swapped
-    (215 and 22,420). Measured separately, the identity also proves no pair has two endpoints
+    (215 and 22,731). Measured separately, the identity also proves no pair has two endpoints
     resolving to the same current code -- such a pair is in neither half and would show up here
     as a shortfall rather than as a silently wrong percentage on the route page.
     """

@@ -140,12 +140,12 @@ describe("/search -- states (step 1e)", () => {
   });
 
   it("discloses the cap and the true count when a substring search is truncated", async () => {
-    // 'air' returns 423 of the 1,271 fact-present rows (measured), comfortably over
+    // 'air' returns 424 of the 1,281 fact-present rows (measured), comfortably over
     // SEARCH_RESULT_CAP -- exercises the real disclosure path, not a synthetic fixture.
     const { container } = render(await SearchView({ q: "air" }));
     const foot = container.querySelector(".foot")?.textContent ?? "";
     expect(foot).toMatch(/first 50/);
-    expect(foot).toMatch(/423/);
+    expect(foot).toMatch(/424/);
   });
 
   it("does not disclose truncation under the cap", async () => {

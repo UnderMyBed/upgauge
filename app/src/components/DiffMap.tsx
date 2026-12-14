@@ -30,7 +30,7 @@ import {
  * OTHER window is not on the row. `CarrierDiff.window` is this category's own window only --
  * trailing for added and downgauged, PRIOR for dropped -- and carrierDiff.ts's contract says to
  * read it off the query rather than re-derive it from `asOf`. A carrier can also have exactly
- * one category (ZW: 92 dropped, 0 added, 0 downgauged), so the other window is not reliably
+ * one category (ZW: 71 dropped, 0 added, 0 downgauged), so the other window is not reliably
  * anywhere on the page to point at. A relative clause is exact without inventing a date. */
 const COUNT_CLAUSE: Record<DiffCategory, string> = {
   added: "flown in this window, and not flown in the 12 months before it",
@@ -41,7 +41,7 @@ const COUNT_CLAUSE: Record<DiffCategory, string> = {
 function countNote(carrier: string, d: CarrierDiff): string {
   // The TRUE pre-cap count, straight off `totalRoutes`. Never `segments.length`: the producer
   // cut this panel at NETWORK_ARC_CAP, so on OO's added panel that would read 400 instead of
-  // 1,653 -- and SegmentMap's own "400 of 1,653 routes drawn." sentence sits directly above it.
+  // 1,616 -- and SegmentMap's own "400 of 1,616 routes drawn." sentence sits directly above it.
   const n = d.map.totalRoutes;
   const noun = `route pair${n === 1 ? "" : "s"}`;
   return `${diffPanelTitle(carrier, d.category)} ${n.toLocaleString("en-US")} ${noun} — ${COUNT_CLAUSE[d.category]}.`;
@@ -49,8 +49,8 @@ function countNote(carrier: string, d: CarrierDiff): string {
 
 /** map_carrier_diff.sql's quarantine section, whose exclusion is NARROWER than the sentence
  * `segmentMap.ts`'s own `quarantinedNote` writes for #105. That one says "not drawn -- failed an
- * invariant"; measured over these 25 carrier-routes, ZERO have both windows quarantined and 7
- * performed real departures in the window that stayed clean (8V BTI-VEE has 8). "Every filing
+ * invariant"; measured over these 34 carrier-routes, ZERO have both windows quarantined and 14
+ * performed real departures in the window that stayed clean (8V BTI-VEE has 5). "Every filing
  * behind them was quarantined" is false of 100% of them. The property they actually share is
  * that the window DECIDING the category was wholly quarantined, so no category could be
  * assigned -- which is also why they belong to no panel and are stated once, here. */
@@ -63,7 +63,7 @@ function quarantineNote(carrier: string, routes: number): string {
   );
 }
 
-/** map_carrier_diff.sql header, point 1 -- 4,549 of 8,129 added carrier-routes (56.0%) had
+/** map_carrier_diff.sql header, point 1 -- 4,560 of 8,115 added carrier-routes (56.2%) had
  * already FILED that pair before the prior window, so "first appearance" is false of the majority
  * of this panel.
  * PREDICATE: EXISTS a fct_route_month row, same op_airline_id, same (route_key_low,
@@ -80,9 +80,9 @@ function reEntryNote(carrier: string): string {
   );
 }
 
-/** map_carrier_diff.sql header, point 3 -- 3,770 of 6,260 dropped carrier-routes (60.2%) had a
+/** map_carrier_diff.sql header, point 3 -- 3,909 of 6,732 dropped carrier-routes (58.1%) had a
  * DIFFERENT carrier flying the same pair inside the trailing window; the largest by prior-window
- * seats is 3M FLL-TPA, where 6 other carriers filed 503,670 seats on the pair 3M left. Same
+ * seats is B6 JFK-MIA, where 3 other carriers filed 1,583,495 seats on the pair B6 left. Same
  * predicate as the added one with the trailing window substituted. "New service nobody flew last
  * year" is the exact sentence /watch/new-routes shipped wrong, on this same grain; this is the
  * other direction of it. */
@@ -131,8 +131,8 @@ export function DiffMap({
   diffs: CarrierDiff[];
   /** CARRIER-WIDE, off `CarrierDiffResult` and never off a panel: a route excluded because the
    *  window deciding it was wholly quarantined HAS no category, so there is no panel it belongs
-   *  to. Stated once, here, for the measured reason -- across three panels 8V's same 16 read as
-   *  48 to anyone who sums the small multiple. */
+   *  to. Stated once, here, for the measured reason -- across three panels 8V's same 22 read as
+   *  66 to anyone who sums the small multiple. */
   quarantinedRoutes: number;
   /** The display code, for every count sentence and every panel's accessible name. */
   carrier: string;
@@ -192,9 +192,9 @@ export function DiffMap({
 
   // A carrier with no change AND nothing withheld gets no section at all -- fetchAirportNetwork's
   // "no panel rather than an empty panel" rule. `quarantinedRoutes` ALONE is enough to render,
-  // though: F4 (21615) has 3 undrawable carrier-routes and ZERO drawable arcs, so gating the
-  // section on the panels would drop the one count that says anything was there -- the "no
-  // trace" this field exists to prevent, on a live page.
+  // though: a carrier can have undrawable carrier-routes and ZERO drawable arcs (no carrier does
+  // on this warehouse; F4 is one arc away), and gating the section on the panels would drop the
+  // one count that says anything was there -- the "no trace" this field exists to prevent.
   if (ordered.length === 0 && quarantinedRoutes <= 0) return null;
 
   return (

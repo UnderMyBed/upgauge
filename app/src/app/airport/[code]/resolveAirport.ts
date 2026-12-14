@@ -29,7 +29,7 @@ export type AirportResult =
  *
  * `lookupAirportsByCode` throws `AmbiguousCodeError` if a code ever matches two fact-present
  * airports. That is deliberately NOT caught here: it cannot happen on today's data (measured:
- * 36 codes collide among all is_latest airports, 0 among fact-present ones -- see
+ * 39 codes collide among all is_latest airports, 0 among fact-present ones -- see
  * `sql/03_queries/lookup_airport_by_code.sql`), and a loud 500 is the right answer to a
  * broken uniqueness guarantee. Rendering an arbitrary one of two airports under a DATA AS OF
  * badge is the failure the guard exists to prevent -- `AUS` resolved to an airport closed

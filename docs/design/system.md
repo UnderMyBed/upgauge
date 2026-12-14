@@ -243,7 +243,7 @@ gutter states why** — `Q`, with the row's own `quarantine_reasons` in its `abb
 and comma-joined where one displayed row folds several filings together), so the pair is a
 complete disclosure. **A zero denominator has no such partner and the dash stands alone**: a
 derived measure over a real, un-quarantined zero is unknowable with an empty gutter, and only a
-page that carries a foot of its own (`/airport`) says so in words. 14 groups at segment grain in
+page that carries a foot of its own (`/airport`) says so in words. 13 groups at segment grain in
 the trailing 12 are in that state. A row in this state carries no below-floor treatment: an unknown departure
 count makes no claim about the floor, exactly as the paragraph above requires.
 
@@ -288,8 +288,8 @@ The `<abbr>` carrying the name nests **inside** the `<a>` rather than being repl
 it is the only place a keyboard user reaches the expansion, linked cell or not.
 
 **A fourth case, and it is not a dimension property: a `route` cell whose two halves are the
-same airport does not link.** `fct_segment_month` carries 532 such pairs with real traffic
-(ORD alone is 77,795 seats over the trailing 12), but `/route/ORD-ORD` is a 404 by design —
+same airport does not link.** `fct_segment_month` carries 536 such pairs with real traffic
+(ORD alone is 83,840 seats over the trailing 12), but `/route/ORD-ORD` is a 404 by design —
 `resolveRoutePair` answers *"'ORD' to itself is not a route between two airports"*, and
 `sitemap_routes.sql` excludes them for the same reason. The link path is the easiest place to
 forget it, and forgetting it ships a link to a guaranteed 404. The guard lives
@@ -314,10 +314,10 @@ the same component, calls per row for any non-dimension identifier column that s
 **The href is the code-alphabetical pair, never the displayed (airport-id) order**: `/explore`
 renders `route_key_low, route_key_high` — airport-id order — and `routeHrefFromCodes` re-sorts
 alphabetically by code before building `/route/<pair>`, because the two orderings disagree for
-215 of 22,635 pairs (measured; `CLAUDE.md`). Reusing the displayed order would be wrong
-for every one of those 215 — IFP/IAH is one of them: airport-id order displays `IFP–IAH`, but
+216 of 22,947 pairs (measured; `CLAUDE.md`). Reusing the displayed order would be wrong
+for every one of those 216 — IFP/IAH is one of them: airport-id order displays `IFP–IAH`, but
 the canonical `/route/` URL is `/route/IAH-IFP`, the reverse. A fixture built on an
-order-agreeing pair like JFK–LAX (22,420 of 22,635) cannot catch that class of bug — both
+order-agreeing pair like JFK–LAX (22,731 of 22,947) cannot catch that class of bug — both
 orderings produce the same, coincidentally correct, href.
 
 ### The gauge rail — signature, 1 of 3
@@ -377,9 +377,9 @@ page gating on the second asks the wrong one. It bites twice:
   are the live cases. The predicate is `mixChartDraws` (`lib/chart/mixPlotConfig.ts`), and
   `prepareMixPlot` is routed **through** it so a page and the chart beside it cannot disagree.
 - **Arc rendering** — every row in that group describes an *arc*, and a map can render without one.
-  A hub map always paints its origin disc (`/airport/JZM`, `/airport/OQZ`), and
-  `fetchCarrierTypeNetwork` deliberately returns a zero-segment map so its quarantine disclosure
-  reaches the reader (`/carrier/F4?type=SHORT360`, `/aircraft/SHORT360?carrier=F4`). The predicates
+  A hub map always paints its origin disc (`/airport/LNI`, whose only trailing-12 filing is
+  quarantined), and `fetchCarrierTypeNetwork` deliberately returns a zero-segment map for a
+  wholly-quarantined carrier × type so its quarantine disclosure reaches the reader. The predicates
   are `segmentArcsDrawn` / `networkArcsDrawn`, both reading the renderer's own `drawableSegments`.
   Gating on "a map exists" would delete the map to satisfy the rail, which is the wrong repair: the
   map stays, the group goes.
@@ -494,8 +494,8 @@ The plausible shortcut (`departures === 0 ? 0 : …`) makes the aircraft that fl
 smallest metal on the chart, a claim about size drawn from no evidence.
 
 **"Other" is not a rounding error, so the chart must disclose it.** Measured over the full
-window: top-5 + Other covers a median **94.7%** of seats on routes with more than five types,
-but **1,571 of those 4,618 routes fall below 90%, worst case 48.2%**. On roughly a third of
+window: the top five cover a median **94.5%** of seats on routes with more than five types,
+but **1,655 of those 4,744 routes fall below 90%, worst case 45.9%**. On roughly a third of
 multi-type routes Other is a substantial slice, and on some of them half the area is in the
 lightest band. The ramp is fixed at six tokens, so the resolution is honesty rather than more
 bands: **how many types Other aggregates and its share of seats are stated on the swatch
@@ -514,14 +514,14 @@ answers the better question — who adopted this type, and when. `/route`, `/air
 same airframe very differently, so ordering carrier bands by seats per departure is a real
 encoding rather than a decorative reuse:
 
-**Over the full window `2015-01 → 2026-06`, which is the window `/aircraft` actually draws**,
+**Over the full window `2015-01 → 2026-09`, which is the window `/aircraft` actually draws**,
 across every operating carrier that filed the type, however few departures it flew:
 
 | type | lightest | darkest | spread |
 |---|---|---|---|
-| A321nXLR | B6 175.9 | F9 230.0 | **54.1 seats (31%)** |
-| A320-1/2 | MX 129.3 | G4 181.6 | 52.4 |
-| B737-8 | AS 159.84 | XP 187.5 | 27.6 |
+| A321nXLR | UA 150.0 | F9 230.0 | **80.0 seats (53%)** |
+| A320-1/2 | MX 129.3 | G4 181.6 | 52.3 |
+| B737-8 | AS 159.87 | XP 187.2 | 27.3 |
 
 **The B737-8's light end carries two decimals because its two least-dense operators are closer
 together than a tenth.** A drift too small to move a one-decimal figure can still change which
@@ -530,7 +530,7 @@ cross a rounding boundary is luck; two decimals are what stop the claim from dep
 
 **A gauge figure names its window, or it is evidence for nothing.** The page's trailing-12
 table covers a different span from its chart, and the ranking moves with it: the densest B737-8
-operator is **SY 186.0** over the trailing 12 and **XP 187.5** over the full window. Same
+operator is **SY 186.0** over the trailing 12 and **XP 187.2** over the full window. Same
 airframe, same measure, different answer (`docs/data/invariants.md` § Route identity records
 the same lesson about the same-airport counts).
 
@@ -547,9 +547,9 @@ in one object, deliberately: splitting them is how a chart ends up stacked by ca
 title and a legend that both say "aircraft type".
 
 **The two orderings do not become one just because the bands changed.** On the 737-800 they are
-exact *reverses* — Southwest flies the most of them (**603.3 M seats**) **and** the densest
-cabin (**175.0** seats/departure), Alaska the fewest (**106.0 M**) and the least dense of the
-five (**159.84**) — so a single sort mislabels all five swatches rather than four of five.
+exact *reverses* — Southwest flies the most of them (**617.1 M seats**) **and** the densest
+cabin (**175.0** seats/departure), Alaska the fewest (**108.7 M**) and the least dense of the
+five (**159.87**) — so a single sort mislabels all five swatches rather than four of five.
 That is the fixture the implementation is pinned against, precisely because a fixture whose
 two orders coincide lets a single sort pass.
 
@@ -654,8 +654,8 @@ below — it binds every time-series mark, not only lines.
   **No annotation is a designed state, not a gap.** Measured over the full window, on the
   annotation's own predicate — the #1 type by seats in a year differs from the previous *led*
   year's — and against the population that *reaches* it: `findCrossover` runs only where a
-  chart drew, so the share is of the **16,345** routes whose chart draws, never of all 22,635.
-  Of those, **12,193** carry an annotation and **4,152 (25.4%)** do not — JFK–LAX, the
+  chart drew, so the share is of the **16,593** routes whose chart draws, never of all 22,947.
+  Of those, **12,384** carry an annotation and **4,209 (25.4%)** do not — JFK–LAX, the
   flagship example, among them. So the chart must
   never manufacture one, never fall back to labelling the largest type (that is not an event,
   it would appear on every chart, and it teaches readers to ignore annotations), and never
@@ -675,19 +675,19 @@ below — it binds every time-series mark, not only lines.
 
   It binds stacked areas as hard as lines, and the way to violate it is subtle: building the
   x domain from the months **present in the query result** leaves a month the subject never
-  filed off the axis entirely, and Plot joins the two surrounding samples with a straight edge. `HNL–LAS` (7.07 M
-  seats) filed nothing for **2020-04 … 2020-09** and the chart drew one edge from 37,441 seats
+  filed off the axis entirely, and Plot joins the two surrounding samples with a straight edge.
+  `HNL–LAS` (7.47 M seats) filed nothing for **2020-04 … 2020-09** and the chart drew one edge from 37,441 seats
   down to 6,804 across all six — inside the `--panel-2` band the same chart labels *"COVID —
   in window on purpose."* The one feature whose stated purpose is refusing to smooth COVID
-  away was smoothing away the actual COVID shutdown. **14,378 of 23,167 route pairs (62%) have
-  at least one interior gap**; `LGB–SJC` has a 21-month one.
+  away was smoothing away the actual COVID shutdown. **14,629 of 23,483 route pairs (62%) have
+  at least one interior gap**; `LGB–SJC` has a 20-month one.
 
   Three consequences for any chart built here:
 
   - **The absent month gets no sample.** The filed months are split into contiguous runs and
     each run is drawn as its own mark, so the hole is a hole.
   - **An isolated filed month is still drawn.** A one-month run has no width and serializes to
-    an invisible degenerate path, and **9,667 of 23,167 pairs (42%)** have at least one such
+    an invisible degenerate path, and **9,867 of 23,483 pairs (42%)** have at least one such
     month between two gaps. Erasing a filing is the same class of dishonesty as inventing one,
     so those runs are drawn **stroked** — a hairline column in the band's own shade, at its own
     height in the stack.
@@ -704,7 +704,7 @@ below — it binds every time-series mark, not only lines.
   `aria-label`: *"N months filed but wholly quarantined — every filing failed an invariant."*
   Folding them into the gap count puts a false clause in the one sentence a sighted reader gets,
   which is the compound-claim shape `/watch/new-routes` already shipped once. Measured over the
-  pairs the chart draws: **345** such months, and they carry zero stateable seats, so breaking
+  pairs with at least two filed months: **359** such months, and they carry zero stateable seats, so breaking
   them erases nothing.
 
   **A third state is not a hole at all.** Where *some* of a month's bands can be stated and
@@ -712,12 +712,12 @@ below — it binds every time-series mark, not only lines.
   understated: *"N months understated — a quarantined filing is drawn at zero height there, so
   its band flattens and the stack is lower than the real total by an amount that cannot be
   stated."* The sentence names the **mark**, not just a total: the cell is painted at zero, and
-  253 of the 424 such cells belong to a top-five *member* band, so a named band visibly drops to
+  258 of the 438 such cells belong to a top-five *member* band, so a named band visibly drops to
   the floor for one month and nothing else on the chart says why. Dropping the month instead
-  was measured and rejected: **411** such months hold **11,689,847** stateable seats, the worst
+  was measured and rejected: **423** such months hold **11,698,531** stateable seats, the worst
   (`LAS–LAX` 2024-11) **297,295** across 12 cells with one unknowable. Erasing a filing is the
-  same dishonesty as inventing one, and the shortfall is not bounded near zero — 27 of the 613
-  rows behind these cells are `load_factor_gt_1` carrying 19,877 filed seats, not `zero_seats`.
+  same dishonesty as inventing one, and the shortfall is not bounded near zero — 28 of the 632
+  rows behind these cells are `load_factor_gt_1` carrying 19,927 filed seats, not `zero_seats`.
   A stacked area's y is cumulative, so there is no honest way to omit one component at one x and
   keep the rest aligned; the choice is draw-and-disclose or erase, and this project surfaces dirt
   rather than hiding it.
@@ -728,9 +728,9 @@ below — it binds every time-series mark, not only lines.
   rather than treated as a wall, so the annotation is derived from the years that can be ranked.
   Measured **at year × type grain**, which is the grain the refusal fires at — a type's
   whole-year total must be unstateable, a strictly smaller set than "pairs carrying an
-  unstateable cell": **215 pairs across 273 pair-years** of 23,167. What a reader sees change is
+  unstateable cell": **221 pairs across 285 pair-years** of 23,483. What a reader sees change is
   smaller again, because most refused years were never the year the annotation named — the
-  rendered annotation differs on **18 pairs**, 6 losing it and 12 moving year or direction.
+  annotation differs on **18 pairs**, 6 losing it and 12 moving year or direction.
 
   The x domain still runs first-filing → last-filing, not the requested window: a subject that
   stopped filing in 2019 draws nothing to the right of 2019 rather than a flat zero line to
@@ -740,7 +740,7 @@ below — it binds every time-series mark, not only lines.
   *requested* window and read `chart: the full window · 2015-01 → 2026-04` above a chart that
   stopped in 2022 — on `/route/ATL-CAK`, which filed 67 months, 2015-01 → 2022-06, and nothing
   since (measured). The `aria-label` was already correct, so only the text a sighted reader
-  sees was wrong, which is the worse half. 12,201 of 23,167 route pairs last filed before the
+  sees was wrong, which is the worse half. 12,489 of 23,483 route pairs last filed before the
   current trailing-12 window, so this is over half of them rather than a corner case. It is the
   same fabrication as interpolating across a gap, and the exact inverse of the mistake the
   two-window line exists to prevent: claiming a window you are not drawing. `page.test.tsx`
@@ -793,10 +793,10 @@ specific panels ever run. The extra panels exist precisely because a two-test sp
   spans 2.3°. **`pac`** is the Marianas — Guam/Rota/Tinian/Saipan and the uninhabited northern
   islands, everything west of the antimeridian (`lon < −200`).
 - **One Albers fit cannot carry all three.** They span roughly 5,000 km, and a fit scaled to that
-  extent puts Tinian and Saipan — 18 km apart, on an **undirected** route filing 78,420 seats over
+  extent puts Tinian and Saipan — 18 km apart, on an **undirected** route filing 77,548 seats over
   the trailing 12 — **2.73px** apart even in a `pac` rect filling the whole canvas. (That figure is
   `fct_route_month`'s, because the map draws one arc per undirected route. `fct_segment_month`'s
-  directed halves are 39,908 and 38,512; quoting either as a route total understates the arc by
+  directed halves are 39,397 and 38,151; quoting either as a route total understates the arc by
   half.) American Samoa, were `regionOf` to send it to `pac`, projects to (1892.5, 1102.0) under
   the shipped `pac` fit — off the canvas. A counterfactual pixel coordinate like that one is only
   true of the `pac` rect current when it was taken, since `ox`/`oy` move with the rect; re-derive
@@ -808,8 +808,8 @@ specific panels ever run. The extra panels exist precisely because a two-test sp
 
 **The canvas is 960×544, and each page's `viewBox` is cropped to the panels its own network
 reaches.** A page that reaches no inset must not spend the tray's height on blank canvas: an
-Alaska-only network drew a small ALASKA inset under ~320px of empty conterminous panel, on
-`/airport/BET`, `/airport/JZM` and `/airport/OQZ`. Those pages now serve
+Alaska-only network would draw a small ALASKA inset under ~320px of empty conterminous panel.
+`/airport/BET` and `/airport/LNI` are such networks, and they serve
 `viewBox="0 354 960 190"` against a conterminous page's `0 12 960 532` — measured on a served
 build, and `.map svg { height: auto }` means the intrinsic ratio is what the page actually spends.
 
@@ -863,19 +863,19 @@ twice over — once for a sighted reader, once for a screen reader.
 The committed basemap (`app/geo/*.json` → `app/scripts/build-basemap.mjs` → `app/src/lib/map/
 basemapPaths.generated.ts`) starts at Natural Earth **1:110m**, which has no polygon at all for
 Guam/CNMI/American Samoa/Midway or Puerto Rico/the USVI, which on its own leaves those insets
-empty. Measured against the real warehouse over the trailing 12 months, in which **757**
-airports are fact-present: **79** of them reach `car` and **7** reach a Pacific panel (GUM, HNL,
-PPG, ROP, SFO, SPN, TIQ). 757 is the denominator these two are shares of — 1,049 is the
+empty. Measured against the real warehouse over the trailing 12 months, in which **751**
+airports have an unquarantined filing: **76** of them reach `car` and **7** reach a Pacific panel (GUM, HNL,
+PPG, ROP, SFO, SPN, TIQ). 751 is the denominator these two are shares of — 1,054 is the
 fact-present population across the *whole* window and is the wrong one to read them against.
-`/airport/SJU` alone drew 65 arcs inside a labelled Caribbean frame with no landmass under it,
-and San Juan is a major airport, not an edge case. None of 757, 79 or 7 is generated; all three
+`/airport/SJU` alone draws 64 arcs into that Caribbean frame, which would have no landmass under
+it, and San Juan is a major airport, not an edge case. None of 751, 76 or 7 is generated; all three
 must be re-measured when quoted.
 
 **Two panels are simplified at their own RDP epsilon, and one is the reason.** The shared
 0.05° (~5.5 km) is ~1.93px at `pac`'s scale — wider than four of the six Northern Mariana
 islands — so RDP collapsed each of those rings to a two-point segment enclosing **zero area**: a
 hairline where the map claims an island. One of them is **Rota**, ~19 km across, inhabited, with
-its own `/airport/ROP` page and 4,672 + 16,270 seats over the trailing 12 — so its destination
+its own `/airport/ROP` page and 4,112 + 15,614 seats over the trailing 12 — so its destination
 dot sat on top of a hairline. `ne_50m_pac.json` is therefore simplified at **0.01°** (~0.39px),
 at which every ring regains real fill (Rota 7.80 px² of its unsimplified 8.23) and Tutuila keeps
 all 8 of its source vertices instead of 5. Per input, never global: lowering the shared value
@@ -944,8 +944,8 @@ all only once height binds (`k` capped at 509.33), and ADK then needs a rect 294
 `BASEMAP_FIT_POINTS` therefore carries two anchors with no drawn geometry —
 `build-basemap.mjs`'s `AK_EXTENT_ANCHORS`: Attu Island's western tip (52.927 N, 172.476 E) and
 Amatignak Island, Alaska's southernmost point (51.215 N, 179.119 W), both Natural Earth 1:10m
-Alaska's own extreme vertices. `ak`'s fit goes from k=377.8397 to **k=244.5450**, all 344
-fact-present Alaskan airports land inside the rect, and both properties above are clean. Alaska's
+Alaska's own extreme vertices. `ak`'s fit goes from k=377.8397 to **k=244.5450**, every
+fact-present Alaskan airport lands inside the rect, and both properties above are clean. Alaska's
 easternmost airport, WHD, is the binding case at the other end: 1.0px inside the east edge, against
 1.55px before.
 
@@ -1082,13 +1082,13 @@ point exactly on the rect's floor still paints a 4.5px subject disc or a label d
 y+5.
 
 Three gates hold it, and they are deliberately different instruments: `albers.test.ts` asserts the
-clearance structurally and needs no warehouse; `panelContainment.test.ts` sweeps all 1,049
+clearance structurally and needs no warehouse; `panelContainment.test.ts` sweeps all 1,054
 fact-present airports against all six frames; `segmentMap.test.ts` renders `MIA → SJU`, the near
 miss, because a fixture without an airport near the frame cannot fail. `basemap.test.ts` holds every
 inset frame clear of drawn conterminous land **with no exemption** — `car` is in that list like any
 other panel.
 
-None of 9,796, 344, 69, 27 or the per-island pixel widths is generated; like 757/79/7 above they
+None of 9,796, 69, 27 or the per-island pixel widths is generated; like 751/76/7 above they
 are measurements dated by the commit that took them, and must be re-measured when quoted. The two
 figures that *are* pinned mechanically are `ak`'s path sha256 and its fit, both in
 `basemap.test.ts`.
@@ -1218,14 +1218,14 @@ The rule is the arcs' rather than a rate over summed departures because a rate n
 the AIRPORT was served, which is the union of its incident arcs' month sets — and a union cannot
 be recovered from per-arc counts. `max()` of them is a lower bound and `sum()` double-counts
 every shared month; measured over every `/carrier` type map in the trailing 12, a `max()` fold
-gets the month count wrong on 1,997 of 9,897 discs and the verdict wrong on 150. The exact
+gets the month count wrong on 1,932 of 9,797 discs and the verdict wrong on 141. The exact
 denominator would need a pivot grouped by endpoint airport, and `endpoint_airport_id` is
 `filter_only` in the catalog. A quietly wrong mark is worse than a narrower true one.
 
 **A same-airport row is never an arc, on any page, standing rule.** `fct_segment_month`
-really carries rows whose origin and destination are the same airport — 354 of 1,049
+really carries rows whose origin and destination are the same airport — 360 of 1,054
 fact-present airports have at least one over the trailing 12 months; ORD alone is 53 rows,
-77,795 seats. Such a row's great circle has zero angular length, and `greatCircle`'s own
+83,840 seats. Such a row's great circle has zero angular length, and `greatCircle`'s own
 degenerate-endpoint branch (`om < 1e-9`) would emit `steps + 1` identical points — several
 hundred bytes of polyline drawing an invisible mark directly on top of the origin disc. So
 the drawn arc set always excludes any row whose two endpoints are the same airport
@@ -1383,7 +1383,7 @@ JFK–LAX     John F Kennedy Intl ↔ Los Angeles Intl
   table's trailing 12. The two windows differ because a twelve-point fleet-mix stack shows
   nothing, and **the page states both**: a decade drawn under a line reading "Trailing 12
   months" claims a window it is not showing. It is drawn whenever the *full* window has
-  filings, including when the trailing-12 table below is empty (12,201 of 23,167 pairs last
+  filings, including when the trailing-12 table below is empty (12,489 of 23,483 pairs last
   filed before the current trailing-12 window — the majority, not an edge case); when neither
   window has anything, no chart is drawn and the empty state below carries the finding alone.
 - **Table.** The standard data table, one row per operating carrier, trailing 12 months,
@@ -1429,12 +1429,12 @@ being honest:
 
 - **`/airport`'s Explorer link is ONE link.** `endpoint_airport_id` (filter-only,
   `filter_mode='either'`) compiles `origin OR dest` directly, so the page filters on it and
-  links to the identical query — that link reproduces the page's own 53,343,024-seat SEA
+  links to the identical query — that link reproduces the page's own 53,453,605-seat SEA
   figure, not a half of it. Without that dimension the page can only offer `departures from
   SEA` and `arrivals into SEA` as two halves, and "every insight row is one click from the raw
   rows" holds only with a qualification.
 - **`/carrier`'s two caveats render whether or not there is a table.** They qualify the
-  *subject*, not the rows, and 39% of carriers have no rows in the trailing 12. They also sit in
+  *subject*, not the rows, and 40% of carriers have no rows in the trailing 12. They also sit in
   the content column, not the rail: the rail already carries a generic version on every data
   view, and a page-specific claim hidden among generic ones is not a claim.
 - **`/aircraft`'s ramp means something else, so it says something else.** Covered in
@@ -1528,14 +1528,14 @@ page still said otherwise — a rule in a doc does not enforce itself.
 `p12_months_present = 0` means *this carrier filed nothing on this route in the prior 12
 months*, full stop. Two things it does **not** mean, each measured:
 
-- **Not a first appearance.** The mart has no lookback past that window. 160 of 281 qualifying
-  rows (56.9%), and 22 of the 25 rendered, had already filed earlier — `B6 AUS–FLL` in 107
+- **Not a first appearance.** The mart has no lookback past that window. 165 of 303 qualifying
+  rows (54.5%), and 18 of the 25 rendered, had already filed earlier — `9E DTW–MBS` in 108
   distinct months back to 2015-01.
 - **Not an unserved route.** `mart_route_health`'s grain is **(op_airline_id, route)**, so the
-  filter is silent about every other carrier on the same airport pair. **224 of 281 (79.7%), and
+  filter is silent about every other carrier on the same airport pair. **239 of 303 (78.9%), and
   25 of the 25 rendered**, had a different carrier flying that pair inside the prior window —
-  `AS HNL–ITO` leads the page while HA, UA and WN filed **1,786,963 seats** on it in that
-  window, 3.1× the subject's own trailing 12.
+  `AS HNL–ITO` leads the page while HA, UA and WN filed **1,790,949 seats** on it in that
+  window, 2.1× the subject's own trailing 12.
 
 **Grain is a copy problem, not just a data problem.** The second bullet was introduced by the
 fix wave that closed the first: "nobody flew last year" read as the accurate half of the old
@@ -1547,7 +1547,7 @@ rule and the rest of the evidence.
 **Every filter a preset applies that a reader could otherwise not infer is stated on the
 preset's own page**, in a `.foot` note, or the page cannot be reproduced from what it says.
 Empty Planes has exactly one of its own, `gauge_t12 >= 50`, and states it. The universal form of
-that sentence is false and was: Gauge Watch's `gauge_delta IS NOT NULL` excludes 281 carrier-route
+that sentence is false and was: Gauge Watch's `gauge_delta IS NOT NULL` excludes 303 carrier-route
 pairs with no prior window and is disclosed nowhere — a real gap, pre-dating #148 and not closed
 here. The departure floor is **not** a per-preset filter: it is
 `mart_route_health`'s admission gate, so it holds on all four leaderboards and is stated on all

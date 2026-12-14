@@ -27,8 +27,8 @@ export interface MixRow {
    *
    * Coercing it here drew the cell as a zero-height band, which on a stacked area reads as "this
    * type flew nothing that month" -- inventing data, the thing this chart's whole gap treatment
-   * exists to refuse. Measured over pairs the chart actually draws (>= 2 filed months): 778 such
-   * cells across 305 route pairs, 55 cells / 8 carriers, 62 cells / 11 aircraft types. Issue
+   * exists to refuse. Measured over pairs the chart actually draws (>= 2 filed months): 806 such
+   * cells across 308 route pairs, 56 cells / 8 carriers, 63 cells / 11 aircraft types. Issue
    * #121. */
   seats: number | null;
   departures: number | null;
@@ -60,7 +60,7 @@ export interface MixDimension {
   /** What the two ends of the ramp MEAN for this stack, and they are not the same claim.
    * Across aircraft types, a darker band is bigger metal. Across carriers of ONE type it is
    * the same metal fitted denser -- over the window this chart draws the A321 spans
-   * B6 175.9 seats per departure to F9 230.0 -- so a rail saying "larger metal" on
+   * UA 150.0 seats per departure to F9 230.0 -- so a rail saying "larger metal" on
    * `/aircraft` would be describing an encoding the chart is not drawing. */
   rampLight: string;
   rampDark: string;
@@ -84,11 +84,11 @@ export const BY_AIRCRAFT_TYPE: MixDimension = {
 /** The `/aircraft` stack: seats by operating carrier.
  *
  * THE RAMP STILL ENCODES SOMETHING, MEASURED -- and every figure below names its WINDOW,
- * because the ranking moves with it. Over the full window 2015-01..2026-06, which is what
+ * because the ranking moves with it. Over the full window 2015-01..2026-09, which is what
  * /aircraft fetches and this chart draws, across every operating carrier that filed the type
- * however few departures it flew: the A321nXLR spans B6 175.9 -> F9 230.0
- * (54.1 seats, 31%, on identical metal), the A320-1/2 spans MX 129.3 -> G4 181.6, and the
- * B737-8 spans AS 159.8 -> XP 187.5.
+ * however few departures it flew: the A321nXLR spans UA 150.0 -> F9 230.0
+ * (80.0 seats, 53%, on identical metal), the A320-1/2 spans MX 129.3 -> G4 181.6, and the
+ * B737-8 spans AS 159.9 -> XP 187.2.
  * The page's trailing-12 TABLE covers a different span and ranks them differently -- the
  * densest B737-8 operator there is SY 186.0, XP here -- so a gauge figure carrying no window
  * is evidence for nothing. On this page the ramp isolates CONFIGURATION choice from FLEET
@@ -234,12 +234,12 @@ export interface SeriesPoint {
  * axis says which contiguous stretch each of those months belongs to; the renderer draws one
  * area per stretch, so an absent month leaves a hole rather than an edge.
  *
- * Measured over the built warehouse: 14,378 of 23,167 route pairs (62%) have at least one
+ * Measured over the built warehouse: 14,629 of 23,483 route pairs (62%) have at least one
  * interior gap, and HNL-LAS -- 7.07 M seats -- has six consecutive absent months
  * (2020-04..2020-09) INSIDE the COVID band the chart labels "in window on purpose".
  *
  * `solo` exists because a run of one month has no width: it serializes to a degenerate,
- * invisible path, and 9,667 of 23,167 route pairs (42%) have at least one such isolated
+ * invisible path, and 9,867 of 23,483 route pairs (42%) have at least one such isolated
  * interior month. Erasing a filing is the same class of dishonesty as inventing one, so the
  * renderer draws those runs stroked instead of filled. */
 export interface MonthAxis {
@@ -259,19 +259,19 @@ export interface MonthAxis {
    * sentence a reader gets must not name the wrong cause. A chart saying "3 months with no
    * filings" about a month that WAS filed is false in the one line a sighted reader reads.
    *
-   * Measured over pairs the chart draws: 345 such months. They carry zero stateable seats by
+   * Measured over pairs the chart draws: 359 such months. They carry zero stateable seats by
    * construction, so breaking them erases nothing. */
   unknowable: string[];
   /** Months that ARE drawn -- at least one band's height is stateable -- but that also carry at
    * least one cell whose filings all failed an invariant, so the stack UNDERSTATES them by an
    * amount nobody can state.
    *
-   * These are not broken, and the measurement is why. 411 such months exist over the pairs this
-   * chart draws, and they hold 11,689,847 stateable seats between them -- the worst single month
+   * These are not broken, and the measurement is why. 423 such months exist over the pairs this
+   * chart draws, and they hold 11,698,531 stateable seats between them -- the worst single month
    * (LAS-LAX 2024-11) has 297,295 stateable seats across 12 cells with ONE unknowable. Dropping
    * the month to avoid understating it would erase all of that, and erasing a filing is the same
-   * class of dishonesty as inventing one. Nor is the understatement bounded near zero: 27 of the
-   * 613 rows behind these cells are `load_factor_gt_1` carrying 19,877 filed seats, not
+   * class of dishonesty as inventing one. Nor is the understatement bounded near zero: 28 of the
+   * 632 rows behind these cells are `load_factor_gt_1` carrying 19,927 filed seats, not
    * `zero_seats`. So the month is drawn from what CAN be stated and the shortfall is disclosed,
    * which is this project's standing answer to dirt -- surface it, never clamp it. */
   understated: string[];
@@ -370,8 +370,8 @@ export interface OtherSummary {
    * no Other band to draw, and `series` is empty rather than a row of zeroes. */
   typeCount: number;
   /** Share of the route's TOTAL seats, not of the remainder. The legend rail states this out
-   * loud because Other is often not a rounding error: top-5 + Other covers a median 94.7% of
-   * seats on multi-type routes, but 1,571 of 4,618 fall below 90% and the worst is 48.2%
+   * loud because Other is often not a rounding error: the top five cover a median 94.5% of
+   * seats on routes with more than five types, but 1,655 of 4,744 fall below 90% and the worst is 45.9%
    * (measured -- the spec's § "The Other band is not a rounding error"). */
   seatShare: number | null;
   series: SeriesPoint[];
@@ -523,7 +523,7 @@ export function toBands(rows: MixRow[]): {
     // Inside a drawable month a `null` cell still resolves to 0, and that is deliberate rather
     // than an oversight: the stack is cumulative, so omitting one component at one x would leave
     // every band above it with an uncomputable y and take the whole month down with it. What
-    // that would cost is measured (MonthAxis.understated: 11,689,847 stateable seats over 411
+    // that would cost is measured (MonthAxis.understated: 11,698,531 stateable seats over 423
     // months). The month is drawn from what can be stated and the shortfall is DISCLOSED, on the
     // chart and in its aria-label -- never silently folded into the "no filings" count.
     series: months.map((month) => ({ month, seats: byMonth.get(month)?.get(t.code) ?? 0 })),

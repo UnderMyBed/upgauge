@@ -30,7 +30,7 @@ const COORDS = {
   // and the airport `US_EXTENT_ANCHORS` exists to keep inside it. Its subject disc reaches 5.4px
   // past its own point, which is the crop's `ink.bottom` term's own case.
   EYW: { lat: 24.55611111, lon: -81.76 }, // us, on the rect's southern edge
-  // Bellingham -- the NORTHERNMOST fact-present `us` airport (measured over all 1,049), and the
+  // Bellingham -- the NORTHERNMOST fact-present `us` airport (measured over all 1,054), and the
   // one fixture that exercises the crop's ink term. Its subject marker's own label is drawn at
   // y-8 in 11px type, so its ink reaches y=2.93 while the `us` panel band starts at 18.
   BLI: { lat: 48.79277778, lon: -122.5375 }, // us, at the top of the rect
@@ -276,8 +276,8 @@ describe("renderNetworkMap", () => {
   });
 
   it("pluralizes the quarantine sentence at exactly one route", () => {
-    // The count that actually ships. Every one of the 19 affected airports reports 1 over the
-    // trailing 12 except AET, which reports 2 -- so a hard-coded plural is wrong on 18 of 19
+    // The count that actually ships. Of the 25 affected airports over the trailing 12, 21 report
+    // 1 (AET reports 3; AIN, ARC and CIK report 2) -- so a hard-coded plural is wrong on 21 of 25
     // live pages, and the fixture that would catch it is the COMMON case, not the exotic one.
     const svg = renderNetworkMap({ ...fixture(), quarantinedRoutes: 1 });
     expect(ariaLabelOf(svg)).toContain("1 quarantined route not drawn");
@@ -339,7 +339,7 @@ describe("renderNetworkMap", () => {
   });
 
   it("still draws the origin disc for a network whose every pair was quarantined", () => {
-    // /airport/JZM and /airport/OQZ over the trailing 12: nothing drawable and
+    // /airport/LNI over the trailing 12: nothing drawable and
     // something real to say. The map must still render -- a subject disc, its label, and the
     // disclosure -- because the alternative leaves no trace on the page that anything was filed.
     const svg = renderNetworkMap({

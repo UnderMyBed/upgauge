@@ -195,8 +195,8 @@ describe("lookupAirportsByCode", () => {
   it("resolves AUS to Austin-Bergstrom, not the closed Robert Mueller Municipal", async () => {
     // Fix round 1, Critical: `is_latest` is scoped per airport_id's OWN seq chain, not per
     // code, so two DIFFERENT airport_ids sharing a code can each be is_latest = TRUE at once.
-    // Measured: 36 codes collide this way. AUS is one -- airport_id 10423 "Austin -
-    // Bergstrom International" (69,132 traffic rows) and airport_id 16440 "Robert Mueller
+    // Measured: 39 codes collide this way. AUS is one -- airport_id 10423 "Austin -
+    // Bergstrom International" (72,554 traffic rows) and airport_id 16440 "Robert Mueller
     // Municipal" (closed since 1999, zero traffic rows) both come back is_latest = TRUE.
     // Without the EXISTS-in-facts filter, whichever row the driver returns last wins the Map
     // silently -- Robert Mueller today. This test fails without that filter, which is the
@@ -350,7 +350,7 @@ describe("lookupCarriersByCode", () => {
   });
 
   it("resolves VX to Virgin America, not the defunct Aces Airlines", async () => {
-    // The AUS shape, for carriers. `carrier_code` is reused -- 112 codes map to more than one
+    // The AUS shape, for carriers. `carrier_code` is reused -- 113 codes map to more than one
     // airline_id across dim_carrier -- and dim_carrier has no `is_latest` analogue to lean on
     // (it is already one row per airline_id, measured: 0 ids with >1 row), so the
     // fact-presence filter is the ONLY thing making a code a key here. VX carries two rows:
@@ -369,7 +369,7 @@ describe("lookupCarriersByCode", () => {
 // resolveCarrier's 404 can split "unknown code" from "recognized, never filed" the same way
 // routePair.ts already splits its two cases via airportCodesExist. The carrier version cannot
 // be a bare Set, unlike the airport one: a carrier code can name more than one airline_id
-// (112 codes, unscoped -- lookup_carrier_by_code.sql's header), so a caller needs the FULL
+// (113 codes, unscoped -- lookup_carrier_by_code.sql's header), so a caller needs the FULL
 // row, not just a hit.
 describe("carrierHoldersByCode", () => {
   it("is empty for a code dim_carrier has never heard of", async () => {
@@ -380,7 +380,7 @@ describe("carrierHoldersByCode", () => {
   it("names every holder of a recognized-but-never-filed code, not just the first", async () => {
     // PA: Pan American World Airways (airline_id 20384 and 20386) plus Florida Coastal
     // Airlines (20389, an unrelated carrier that happens to share the code) -- three holders,
-    // none fact-present. Measured: 94 of the 1,543 never-filed codes have more than one
+    // none fact-present. Measured: 95 of the 1,546 never-filed codes have more than one
     // holder; PA is the worst case at 3 (docs/data/invariants.md § Entity resolution).
     const m = await carrierHoldersByCode(["PA"]);
     const holders = m.get("PA") ?? [];

@@ -33,7 +33,7 @@ dim_aircraft_type     code, name, short_name, manufacturer, ssd_name,
 
 dim_city_market       city_market_id, name
                       -- from T_MASTER_CORD's CITY_MARKET_ID / DISPLAY_CITY_MARKET_NAME_FULL
-                      -- 6,181 distinct city_market_ids (master_coordinate_20260807), of
+                      -- 6,189 distinct city_market_ids (master_coordinate_20261210), of
                       -- which 257 have more than one DISPLAY_CITY_MARKET_NAME_FULL across
                       -- all history -- mostly geopolitical renames ('Aachen, West Germany'
                       -- -> 'Aachen, Germany'; 'Adler/Sochi, U.S.S.R.' -> 'Adler/Sochi,
@@ -455,8 +455,8 @@ Windows are **global, not per-route**: `t12_start_month..t12_end_month` is the l
 calendar months present anywhere in `fct_route_month`; `p12_start_month..p12_end_month` is
 the 12 immediately before that. `'YYYY-MM'` strings compare correctly with `BETWEEN`, so no
 per-row date parsing is needed. Measured over the full 2015–2026 window:
-`t12 = 2025-07..2026-06`, `p12 = 2024-07..2025-06` — 2026 is a partial year, so the trailing
-window lands mid-2026 rather than on a year boundary.
+`t12 = 2025-10..2026-09`, `p12 = 2024-10..2025-09` — 2026 is a partial year, so the trailing
+window ends inside 2026 rather than on a year boundary.
 
 **The floor is a RATE, not a window total: 30 performed departures per month FLOWN** —
 `t12_departures_performed >= 30 * t12_months_flown`, guarded by an explicit
@@ -474,10 +474,10 @@ than the floor allows.
 
 **The `t12_months_flown > 0` arm is load-bearing, not a guard against a case that cannot
 happen.** A pair that filed and never flew has `t12_months_flown = 0` and a departure sum of 0,
-so the rate comparison alone reads `0 >= 30 * 0` and **admits** it — 7 such rows on the real
+so the rate comparison alone reads `0 >= 30 * 0` and **admits** it — 8 such rows on the real
 warehouse. (A wholly-quarantined window sums to `NULL` instead, and `NULL` fails both arms on
 its own.) The multiplication form is deliberate over
-`t12_departures_performed / t12_months_flown >= 30`: same 5,675 rows either way, but the
+`t12_departures_performed / t12_months_flown >= 30`: same 5,668 rows either way, but the
 division form hides the never-flown case inside a `nullif`, and this form is exact integer
 arithmetic at the boundary.
 
@@ -498,10 +498,10 @@ side reads `fct_route_month` directly, as `sql/03_queries/map_carrier_diff.sql` 
 
 The floor is not confined to dropped carrier–routes either, which matters to anything
 comparing two populations across it: of the added carrier–routes in the same 24-month span
-(nothing flown in the prior window, something flown in the trailing one), **96.6% are also
-below the floor** — 96.5% counting arcs only, i.e. excluding same-airport pairs. So a
+(nothing flown in the prior window, something flown in the trailing one), **96.3% are also
+below the floor** — 96.3% counting arcs only, i.e. excluding same-airport pairs. So a
 query sourcing one category from this table and another from `fct_route_month` floors the two
-by a factor of 29 and they are not comparable — the categories must share one floor, applied in
+by a factor of 27 and they are not comparable — the categories must share one floor, applied in
 one place.
 
 **`p12_months_present` (like `t12_months_present`) is a 0–12 *count* of distinct months
@@ -523,20 +523,21 @@ defence against a future `coalesce` on the p12 sums, just not what "enforces" th
 today. The row itself still exists (it is the Route Birth Tracker's input); only its
 deltas are unknown.
 
-Measured over the full 2015–2026 window: the table holds **5,675** surviving carrier–route
-pairs over only **3,219** distinct route pairs — the grain is `(op_airline_id, route)`, so a
-row count is never a route count. Of those 5,675 rows, **281** have no prior-window data
+Measured over the full 2015–2026 window: the table holds **5,668** surviving carrier–route
+pairs over only **3,211** distinct route pairs — the grain is `(op_airline_id, route)`, so a
+row count is never a route count. Of those 5,668 rows, **303** have no prior-window data
 (`p12_months_present = 0`, `new_routes`) and are correctly `NULL`-delta rows; the other
-**5,394** have `p12_months_present >= 1`.
+**5,365** have `p12_months_present >= 1`.
 
 **"No prior window" and "zero-measure prior window" are two different things and must not be
-conflated.** A row can carry `p12_months_present >= 1` and still have filed `p12_seats = 0`
-and `p12_departures_performed = 0`, which makes `lf_p12`/`gauge_p12` `NULL` through the
-`nullif` on their denominators even though the window is technically "present" — only the
-first category is `new_routes` in the Route Birth Tracker sense. **No carrier–route pair is in
-that second category today**, which is a property of which 24 months are the current trailing
-window, not a structural absence of the case: a mart consumer that assumes the categories partition
-cleanly will break when one reappears.
+conflated.** A row can carry `p12_months_present >= 1` and still have nothing measurable in that
+window: every filing was quarantined, so `p12_seats` and `p12_departures_performed` sum to `NULL`,
+or the filings carried zeros, which the `nullif` on each denominator turns into `NULL`. Either way
+`lf_p12` and `gauge_p12` are `NULL` though the window is "present" — and only the first category
+is `new_routes` in the Route Birth Tracker sense. **1** row is in the second today: airline 21745
+on airport pair `14819-15027`, whose every prior-window filing was quarantined. How many there are
+is a property of which 24 months are current, so a consumer may not assume `p12_months_present >= 1`
+means a delta exists.
 
 > **The formula below replaced an earlier one, and what is worth keeping is why.** v0 scored
 > an equal-0.20-weighted composite of five raw components — `lf_delta`, `gauge_delta`,
@@ -570,8 +571,8 @@ ln(seats_t12 / seats_p12) ≡ ln(dep_t12 / dep_p12) + ln(gauge_t12 / gauge_p12)
 
 i.e. in log space, capacity change is *exactly* frequency change plus gauge change — not
 approximately correlated, identically decomposed, because `seats = departures × gauge` by
-construction. Measured: max `|residual|` **1.33e-15** over all **5,394** finite rows (the
-`p12_months_present >= 1` population — see above), which is floating-point noise, not a
+construction. Measured: max `|residual|` **under 2e-15** over the **5,365** rows with
+`p12_months_present >= 1` (less the one with nothing measurable there — see above), which is floating-point noise, not a
 near-identity. In raw (unlogged) form the same relationship shows up as `corr(capacity_delta,
 frequency_delta) = 0.9856`; in logs it is **1.00**. Scoring `capacity_delta` alongside
 `gauge_delta` and `frequency_delta` would therefore score the same underlying movement twice —
@@ -637,10 +638,10 @@ DuckDB directly, and **resolve it inside-out or you will transpose which bound w
 way a value is fabricated instead of `NULL` propagating. A bare `least(completion_factor,
 1.5)` therefore **fabricates a near-perfect completion rate of `1.5`** for every carrier–route
 pair with no filed schedule at all (`t12_departures_scheduled = 0`, so `completion_factor` is
-itself `NULL`) — **93 invented completion rates**. Left unguarded through to the clamp, the same
+itself `NULL`) — **99 invented completion rates**. Left unguarded through to the clamp, the same
 behaviour on `greatest(least(z_completion, 3), -3)` would score **every** row with an
-unknown axis, destroying the three-reason NULL contract below: **5,675 rows scored instead of
-the correct 5,314**. Both are `CASE WHEN … IS NULL THEN NULL ELSE least/greatest(...) END` in
+unknown axis, destroying the three-reason NULL contract below: **5,668 rows scored instead of
+the correct 5,280**. Both are `CASE WHEN … IS NULL THEN NULL ELSE least/greatest(...) END` in
 `sql/02_marts/200_mart_route_health.sql` — a `CASE`, not a bare call, for exactly this reason.
 This is not a hypothetical: `pipeline/tests/test_route_health_real_data.py`'s own reference SQL
 (written to independently re-derive the axes from raw columns and check the mart's arithmetic)
@@ -651,28 +652,28 @@ the test's own SQL to match the mart's.
 **The clamp.** Each of the four z-scores is clamped to `±3` before the weighted sum, so no
 single axis can move `health_score` by more than `0.75` and `|health_score| ≤ 3.0` **by
 construction** (four axes × 0.25 weight × a 3.0 clamp bound). Measured on the real
-2015–2026 warehouse: the clamp binds (at least one axis `|z| > 3`) on **298 of the 5,314**
+2015–2026 warehouse: the clamp binds (at least one axis `|z| > 3`) on **288 of the 5,280**
 scored rows — a real minority, not decoration and not a rank transform wearing a z-score's
-name. Observed maximum `|health_score|`: **2.33923**, comfortably inside the 3.0 construction
-bound. Unclamped, the worst single axis (`VD` `CPX–VQS`) reaches `z_gauge = -18.18` on this
+name. Observed maximum `|health_score|`: **2.36660**, comfortably inside the 3.0 construction
+bound. Unclamped, the worst single axis (`2E` `KEB–SOV`) reaches `z_completion = -22.69` on this
 warehouse — the reason a per-axis clamp exists at all, not just an overall cap on the sum.
 
-> ⚠️ **`health_score` is `NULL` for three distinct reasons, not one — 361 of 5,675 rows,
-> measured over the full 2015–2026 window** (`t12 = 2025-07..2026-06`,
-> `p12 = 2024-07..2025-06`). The product-facing writeup (what the UI must do about each) lives
+> ⚠️ **`health_score` is `NULL` for three distinct reasons, not one — 388 of 5,668 rows,
+> measured over the full 2015–2026 window** (`t12 = 2025-10..2026-09`,
+> `p12 = 2024-10..2025-09`). The product-facing writeup (what the UI must do about each) lives
 > in
 > [../product/features.md § Route Health score](../product/features.md#route-health-score-v0--deliberately-dumb);
 > this is the SQL-level accounting behind it.
 >
 > | Reason | Count | Why |
 > |---|---|---|
-> | No prior window | 281 | `p12_months_present = 0` — this carrier filed nothing on this pair in the prior window. Not necessarily a new route: see § Route Birth Tracker in ../product/features.md. |
-> | Zero-measure prior window | 0 | `p12_months_present >= 1` but `p12_seats = 0` and `p12_departures_performed = 0` — `nullif` makes `lf_p12`/`gauge_p12` NULL despite the window being "present." Empty today, not structurally impossible. |
-> | Zero scheduled departures | 93 | `t12_departures_scheduled = 0` despite real `t12_departures_performed` (on-demand/charter-style operators) — `completion_factor = t12_departures_performed / nullif(t12_departures_scheduled, 0)` is computed from `t12_*` sums alone and has nothing to do with `p12_months_present`. |
-> | *(overlap: no-prior-window AND zero-scheduled)* | **-13** | 13 rows are in both categories at once. |
+> | No prior window | 303 | `p12_months_present = 0` — this carrier filed nothing on this pair in the prior window. Not necessarily a new route: see § Route Birth Tracker in ../product/features.md. |
+> | Unmeasured prior window | 1 | `p12_months_present >= 1` but `p12_seats` or `p12_departures_performed` is `NULL` (every filing quarantined) or 0 — `lf_p12`/`gauge_p12` are NULL despite the window being "present." |
+> | Zero scheduled departures | 99 | `t12_departures_scheduled = 0` despite real `t12_departures_performed` (on-demand/charter-style operators) — `completion_factor = t12_departures_performed / nullif(t12_departures_scheduled, 0)` is computed from `t12_*` sums alone and has nothing to do with `p12_months_present`. |
+> | *(overlap: no usable prior window AND zero-scheduled)* | **-15** | 15 rows are in both categories at once. |
 >
-> **The reasons OVERLAP — never sum them.** `281 + 0 + 93 - 13 = 361`; a query adding the
-> three counts without subtracting the overlap overcounts by 13. Non-overlap is a property of
+> **The reasons OVERLAP — never sum them.** `303 + 1 + 99 - 15 = 388`; a query adding the
+> three counts without subtracting the overlap overcounts by 15. Non-overlap is a property of
 > whichever window is current, never a guarantee.
 >
 > A test asserting "`health_score` is null exactly when `lf_delta` is null" states a **narrower

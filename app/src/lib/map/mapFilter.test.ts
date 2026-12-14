@@ -233,7 +233,7 @@ describe("the value bounds against the live catalog", () => {
   // the pattern omits, fails HERE instead. Exercised through the resolver rather than by
   // re-stating the regex, so widening the pattern without widening reality cannot pass either.
   //
-  // RESOLVED CONCURRENTLY, not one `await` at a time (#135). Sequentially awaiting 114 then 112
+  // RESOLVED CONCURRENTLY, not one `await` at a time (#135). Sequentially awaiting 114 then 113
   // then ~50-60 single-code resolves -- 226+ round trips through a fresh DuckDB connection each
   // (`db.ts:97-109`'s documented per-call connection) -- put each of these three tests' own
   // runtime a few hundred ms under Vitest's default 5,000 ms ceiling on an idle box, and
@@ -262,7 +262,7 @@ describe("the value bounds against the live catalog", () => {
   // this box (worst observed here: sequential, 3,408ms).
   //
   // NOT measured here: a real CI runner, which is typically 2 vCPU rather than this box's core
-  // count, and unpooled `Promise.all` opens all 114 (then 112, then the separator subset)
+  // count, and unpooled `Promise.all` opens all 114 (then 113, then the separator subset)
   // DuckDB connections for a sweep at once rather than the sequential form's one at a time -- a
   // different resource shape, not just a faster one. `db.ts` pools or caps nothing (confirmed by
   // reading it -- `connect()` is a bare `getInstance().connect()` per call, no pool, no limiter),
@@ -285,7 +285,7 @@ describe("the value bounds against the live catalog", () => {
   // -- this only bounds how long a genuinely hung resolve is allowed to block the suite.
   const PER_SLUG_BUDGET_MS = 100;
   const EXPECTED_CARRIER_COUNT = 114;
-  const EXPECTED_AIRCRAFT_COUNT = 112;
+  const EXPECTED_AIRCRAFT_COUNT = 113;
 
   it("admits every fact-present carrier code, and refuses the NULL carrier group", async () => {
     // 115 groups, not 114: T-100 carries rows with NO `AIRLINE_ID` at all -- 51 of them over

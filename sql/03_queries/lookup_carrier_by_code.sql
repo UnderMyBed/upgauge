@@ -8,7 +8,7 @@
 -- need -- both of the others below are load-bearing here for exactly the reasons that file's
 -- header records.
 --
--- FIRST, the fact-presence clause. `carrier_code` is heavily reused: 112 codes map to more
+-- FIRST, the fact-presence clause. `carrier_code` is heavily reused: 113 codes map to more
 -- than one airline_id across dim_carrier. Scoped to airlines that actually filed a T-100
 -- Segment row, collisions are 0 (measured, 114 airlines). So this clause is not a
 -- performance nicety or belt-and-braces -- with dim_carrier having no is_latest to lean on,

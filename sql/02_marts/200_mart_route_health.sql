@@ -101,13 +101,13 @@ derived AS (
     --
     -- `t12_months_flown > 0` is load-bearing, not a guard against a case that cannot happen.
     -- A carrier-route that filed and never flew has months_flown = 0 and a departure sum of
-    -- 0, so the comparison below reads `0 >= 0` and ADMITS it -- 7 rows on the real
+    -- 0, so the comparison below reads `0 >= 0` and ADMITS it -- 8 rows on the real
     -- warehouse. floor.ts:77 rules the same case the same way: no months flown is BELOW the
     -- floor, never a division to be skipped. (A wholly-quarantined window sums to NULL
     -- instead, and NULL fails both arms on its own.)
     --
     -- Multiplication rather than `t12_departures_performed / t12_months_flown >= 30`: the
-    -- same 5,675 rows either way, but the division form hides the never-flown case inside a
+    -- same 5,668 rows either way, but the division form hides the never-flown case inside a
     -- nullif, and this form is exact integer arithmetic at the boundary.
     WHERE t12_months_flown > 0
       AND t12_departures_performed >= 30 * t12_months_flown   -- performed, NOT scheduled
@@ -125,8 +125,8 @@ deltas AS (
     FROM derived
 ),
 -- Four INDEPENDENT axes, equal 0.25. capacity_delta is deliberately NOT among them: in log
--- space it is exactly frequency + gauge (verified to 1.33e-15 over all 5,394 finite rows --
--- docs/data/model.md), so scoring it scores those two a second time. It keeps its column and
+-- space it is exactly frequency + gauge (verified to under 2e-15 over the 5,365 rows with
+-- a prior window -- docs/data/model.md), so scoring it scores those two a second time. It keeps its column and
 -- stays on the page; it is the COMPOSITE it has no place in.
 --
 -- The ratios are logged because the raw form is unbounded and asymmetric: capacity_delta
@@ -160,7 +160,7 @@ axes AS (
         ln(nullif(t12_departures_performed, 0)
            / nullif(p12_departures_performed, 0))                          AS freq_log,
         -- CASE, not a bare least(): DuckDB's least() IGNORES NULLs, so least(NULL, 1.5)
-        -- returns 1.5 and fabricates a near-perfect completion rate for the 93 carrier-route
+        -- returns 1.5 and fabricates a near-perfect completion rate for the 99 carrier-route
         -- pairs that filed no schedule at all. See docs/data/model.md.
         CASE WHEN completion_factor IS NULL THEN NULL
              ELSE least(completion_factor, 1.5) END                        AS completion_capped
@@ -178,11 +178,11 @@ z AS (
 -- Clamped at +/-3 so no single axis can move the composite by more than 0.75. Uniform, with no
 -- per-component threshold to invent. Logging alone fixes capacity and frequency but BREAKS
 -- gauge: a three-seat change on a nine-seat aircraft is a huge log ratio, and VD CPX-VQS
--- reaches z_gauge = -18.18 unclamped. Touches 298 of the 5,314 scored rows.
+-- reaches z_gauge = -8.86 unclamped. Touches 288 of the 5,280 scored rows.
 --
 -- Every clamp is a CASE for the same reason the cap above is: greatest(least(NULL,3),-3)
 -- returns 3 (least(NULL,3) is 3, then greatest(3,-3) is 3), not NULL, which would score all
--- 5,675 rows and destroy the three-reason NULL contract (docs/product/features.md).
+-- 5,668 rows and destroy the three-reason NULL contract (docs/product/features.md).
 scored AS (
     SELECT
         * EXCLUDE (gauge_log, freq_log, completion_capped, z_lf, z_gauge, z_freq, z_completion),

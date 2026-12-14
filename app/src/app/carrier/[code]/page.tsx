@@ -77,11 +77,10 @@ function buildColumns(allowlist: Allowlist, resultColumns: string[]): ColumnSpec
     }));
 }
 
-/** M6's Top-N builder (lib/topn.ts) gives this page its first two callers. 25 clears this
- * page's own truncation-worthy scale by a wide margin (measured: the busiest carrier's
- * trailing-12 route count is in the low hundreds, not tens) -- this is a "top of" limit by
- * design, not a truncation boundary, so unlike CARRIER_TYPE_LIMIT above it carries no
- * disclosure paragraph. */
+/** M6's Top-N builder (lib/topn.ts) gives this page its first two callers. 25 is a "top of"
+ * limit by design, not a truncation boundary -- the busiest carrier files 3,578 route pairs in
+ * the trailing 12 (OO, measured) -- so unlike CARRIER_TYPE_LIMIT above it carries no disclosure
+ * paragraph. */
 const TOPN_LIMIT = 25;
 
 /** The route dimension's two underlying columns, same derivation as explore/page.tsx's
@@ -213,8 +212,8 @@ function identityNote(carrier: CarrierRef): string {
 }
 
 /** A carrier that resolved but filed nothing in the trailing 12 months. Not an error and not
- * an oddity: 45 of this database's 114 fact-present `airline_id`s last filed before the current
- * window (measured, 39%) -- Virgin America stopped in 2018-03 and is still a real carrier with
+ * an oddity: 46 of this database's 114 fact-present `airline_id`s last filed before the current
+ * window (measured, 40%) -- Virgin America stopped in 2018-03 and is still a real carrier with
  * a real history, which the chart above this state is drawing. State the finding in words and
  * offer the widened permalink, never a blank panel. */
 function CarrierEmptyState({ query, carrier }: { query: PivotQuery; carrier: CarrierRef }) {
@@ -243,7 +242,7 @@ function CarrierEmptyState({ query, carrier }: { query: PivotQuery; carrier: Car
  * inputs -- same split, same reason, as `RouteView` and `ExploreView`: nothing here touches
  * Next's routing plumbing, so a test can drive it with a real, live-database render, and
  * `limit` being a parameter is what makes the truncation disclosure reachable at all (the
- * busiest carrier operates 18 types, nowhere near CARRIER_TYPE_LIMIT). */
+ * widest fleet, UA's, is 19 types, nowhere near CARRIER_TYPE_LIMIT). */
 export async function CarrierView({
   carrier,
   filterValue,
@@ -300,7 +299,7 @@ export async function CarrierView({
   // ever be origin-only OR dest-only, never either-endpoint, until a groupable version of the
   // dimension exists -- not on any current backlog list. The heading below says "origin" and the
   // page states the real limitation in words -- the same failure shape as /airport's measured
-  // 26,695,264-vs-53,343,024 seats when a union term is dropped
+  // 26,749,602-vs-53,453,605 seats when a union term is dropped
   // (app/src/app/airport/[code]/endpoints.ts), from a different cause.
   const routesSpec: TopNSpec = {
     grain: "route",
@@ -433,7 +432,7 @@ export async function CarrierView({
     selected: typeFilter.kind === "ok" ? slugFor(typeFilter.code) : null,
   });
 
-  // The range the chart can DRAW, which is not the range it was fetched over. 45 of 114
+  // The range the chart can DRAW, which is not the range it was fetched over. 46 of 114
   // fact-present `airline_id`s last filed before the trailing-12 window, so a chart whose x axis
   // ends years before `asOf` is routine here -- naming the requested window over it would be
   // the same fabrication as interpolating across a gap (M4c, Finding 1). Months are
@@ -480,7 +479,7 @@ export async function CarrierView({
           <div>
             {/* Above the table, mirroring /route and docs/design/mockups/entity-route.html.
                 Drawn whenever there is anything to draw, INCLUDING when the trailing-12 table
-                below is empty -- for 39% of this database's carriers the chart is the only
+                below is empty -- for 40% of this database's carriers the chart is the only
                 panel on the page with anything in it, and the empty state under it is what
                 says the flying stopped. */}
             {hasMix ? <AircraftMixChart rows={mix} title={carrier.code} /> : null}
@@ -628,7 +627,7 @@ export async function CarrierView({
           {/* The rail describes the encodings THIS page uses and no others; the fleet-shading
               group is asked for only when a chart is actually drawn, and the rank group only
               where a rank column exists. `ranked` shipped as a literal when #127's partition and
-              #123's rail gating were merged, and the integration gap pass caught it: 45 of the
+              #123's rail gating were merged, and the integration gap pass caught it: 46 of the
               114 carrier pages file nothing in the trailing 12, so `isEmpty` suppresses the main
               table and BOTH ranked tables, and the rail explained a column the page did not
               render. `hasRoutes || hasOrigins` is the same gate those two tables already use

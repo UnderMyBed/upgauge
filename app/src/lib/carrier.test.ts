@@ -13,8 +13,8 @@ import { carrierSlugFromPath, resolveCarrier } from "@/lib/carrier";
 //         this window. Recognized by BTS, absent from the facts.
 //   ZZ -- 0 rows in dim_carrier at all (measured).
 //
-// PA and ZZ are both 404s and that is the point: 1,543 of dim_carrier's 1,657 DISTINCT codes
-// have no fact-present holder (measured; 1,776 is the table's ROW count, one per airline_id),
+// PA and ZZ are both 404s and that is the point: 1,546 of dim_carrier's 1,660 DISTINCT codes
+// have no fact-present holder (measured; 1,781 is the table's ROW count, one per airline_id),
 // so the "recognized but never filed" case is the COMMON 404 here, not the exotic one -- and
 // since M5 Task 6 (lookup_carrier_code_exists.sql) it gets a DIFFERENT reason from ZZ's,
 // naming every one of PA's three holders, the same split routePair.ts has always made for
@@ -91,8 +91,8 @@ describe("resolveCarrier", () => {
   });
 
   // Final whole-branch review, M5: `carrierNotFoundReason`'s `holders.length === 1` branch was
-  // untested, and it is the MAJORITY carrier 404 -- 1,543 never-filed codes minus PA-shaped
-  // 94 multi-holder codes leaves 1,449 that take this branch, not PA's rarer 3-holder path.
+  // untested, and it is the MAJORITY carrier 404 -- 1,546 never-filed codes minus PA-shaped
+  // 95 multi-holder codes leaves 1,451 that take this branch, not PA's rarer 3-holder path.
   // CBA (airline_id 19142, "Carriba Air Inc.") is a measured single-holder, never-filed code:
   // one row in dim_carrier, zero fct_segment_month rows for that airline_id. Pins the singular
   // "one airline id" wording -- a mutant that always pluralizes ("1 airline ids") or that

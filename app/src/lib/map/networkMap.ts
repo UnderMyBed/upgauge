@@ -36,8 +36,8 @@ export interface NetworkMapInput {
   arcs: ArcDatum[];
   window: string;
   /** Seats from rows whose origin and destination are the same airport as `origin.code`
-   * (354 of 1,049 fact-present airports carry at least one over the trailing 12 months; ORD
-   * alone is 53 rows / 77,795 seats there -- docs/data/invariants.md § Route identity). Such a
+   * (360 of 1,054 fact-present airports carry at least one over the trailing 12 months; ORD
+   * alone is 53 rows / 83,840 seats there -- docs/data/invariants.md § Route identity). Such a
    * row cannot be an arc: its great circle has zero length, and `greatCircle`'s degenerate
    * branch would emit `steps + 1` identical points, several hundred bytes drawing an
    * invisible mark on top of the origin disc. So the caller never puts a same-airport row in
@@ -54,13 +54,15 @@ export interface NetworkMapInput {
    * #114 `airportNetwork.ts` coerced that NULL with `?? 0` and DREW the pair as an ordinary
    * arc reading 0 seats and 0 departures, below the departure floor, dotted and muted: a
    * positive claim of "barely flown" about a pair the data cannot describe. Measured over the
-   * trailing 12 (2025-06..2026-05): 11 such pairs, EVERY one of which performed a departure
-   * before quarantine (`zero_seats` -- a passenger aircraft flew and filed zero seats), so the
-   * drawn "0 departures" was not merely unknowable, it was contradicted by the filing.
+   * trailing 12 (2025-10..2026-09): 15 such pairs, EVERY one of which performed a departure
+   * before quarantine (14 `zero_seats` -- a passenger aircraft flew and filed zero seats -- and
+   * one `load_factor_gt_1`), so a drawn "0 departures" is not merely unknowable, it is
+   * contradicted by the filing.
    *
    * A same-airport pair is NOT counted here -- it is not a route pair, whatever its quarantine
    * state, and `airportNetwork.ts` takes that branch first for the reason #105 measured on the
-   * point-to-point map. `VEE` is the one airport where the two branch orders disagree.
+   * point-to-point map. `VEE` over 2025-06..2026-05 is the fixture where the two branch orders
+   * disagree.
    *
    * OPTIONAL, where `SegmentMapInput.quarantinedRoutes` is REQUIRED, and the asymmetry is a
    * deliberate trade rather than a disagreement. Required is the stronger contract: a producer
@@ -181,7 +183,7 @@ export function networkDisclosureNotes(input: NetworkMapInput): string[] {
 /** `segmentArcsDrawn`'s hub twin -- same question, same reason, through this map's own
  *  `networkSegments` + `drawableSegments` pair so it agrees with what the renderer emits. A hub
  *  map ALWAYS draws its origin disc, so "a map rendered" is never the same claim as "an arc was
- *  drawn": `/airport/JZM` and `/airport/OQZ` render a map with zero polylines. */
+ *  drawn": `/airport/LNI` renders a map with zero polylines. */
 export function networkArcsDrawn(input: NetworkMapInput): boolean {
   return drawableSegments(networkSegments(input)).length > 0;
 }

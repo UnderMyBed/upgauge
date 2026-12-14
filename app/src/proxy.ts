@@ -371,7 +371,7 @@ export async function proxy(request: NextRequest) {
   // `lib/db.ts`'s own docstring is explicit that loadAllowlist() is "Read fresh on every call,
   // never cached at the module level" -- the globalThis memo holds the DuckDBInstance, nothing
   // else -- so each call is a connection plus two catalog queries, each preceded by a
-  // readFileSync. That is nothing against app/sitemap.ts's four DuckDB queries over 23,913 URLs.
+  // readFileSync. That is nothing against app/sitemap.ts's four DuckDB queries over 24,231 URLs.
   // It is not nothing per branch: read as free, it invites a second probe on one request, which
   // is exactly what #157's first filter-branch shape did.
   if (pathname === "/sitemap.xml" || pathname === "/robots.txt") {

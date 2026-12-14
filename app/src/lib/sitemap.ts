@@ -54,10 +54,10 @@ async function routesEntries(): Promise<SitemapEntry[]> {
     const loCode = String(r.lo_code);
     const hiCode = String(r.hi_code);
     // sitemap_routes.sql returns the pair in AIRPORT-ID order, which disagrees with the
-    // alphabetical URL order for 215 of 22,635 pairs (its own header; HPN/BNH is the
+    // alphabetical URL order for 216 of 22,947 pairs (its own header; HPN/BNH is the
     // measured example). routeHrefFromCodes -- the same function /explore's route cells link
     // through -- is what re-sorts; reusing the SQL's own id order here would silently mint
-    // 215 sitemap URLs that /route/<pair> itself 308s away from.
+    // 216 sitemap URLs that /route/<pair> itself 308s away from.
     return {
       url: routeHrefFromCodes(loCode, hiCode),
       lastModified: parseLastmod(r.lastmod, `route ${loCode}-${hiCode}`),
@@ -98,11 +98,11 @@ export interface AircraftRow {
  * DIFFERENT short names that slug to the same value.
  *
  * sitemap_aircraft.sql already excludes the one short name (CE-180) that identifies two
- * DIFFERENT fact-present BTS codes, taking 111 distinct short names to 110 -- that is a
+ * DIFFERENT fact-present BTS codes, taking 112 distinct short names to 111 -- that is a
  * same-short-name collision, resolved in SQL. This function guards the OTHER direction:
  * slugFor() maps `/` and ' ' onto '-', a character that already occurs in names like
  * 'B737-8', so two DIFFERENT short names could in principle collapse onto the same slug.
- * aircraftSlug.ts's own header records that this is injective over TODAY's 111 distinct
+ * aircraftSlug.ts's own header records that this is injective over TODAY's 112 distinct
  * fact-present short names (measured) but is a property of the data, not the scheme -- a
  * future BTS refresh could reintroduce it, and there is no live example to reach this branch
  * through the real database today. Pulled out of aircraftEntries, the same way resolve.ts
