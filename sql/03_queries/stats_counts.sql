@@ -10,9 +10,9 @@
 -- QUARANTINE IS NOT FILTERED, and that is the whole correctness question here. sitemap_routes.sql
 -- does not filter it either, deliberately: a quarantined row (load_factor > 1.0) is still a REAL
 -- filing that a real, 200-serving page renders, so it is excluded from AGGREGATES, never from
--- EXISTENCE. Filtering it here returns 22,604 where the sitemap returns 22,635 -- the measure
+-- EXISTENCE. Filtering it here returns 22,915 where the sitemap returns 22,947 -- the measure
 -- would then be counting pages that are not the pages the site serves, which is worse than not
--- measuring at all. That 31-row gap is exactly what two careful hand counts disagreed by before
+-- measuring at all. That 32-row gap is exactly what two careful hand counts disagreed by before
 -- these measures existed (#91).
 --
 -- Same-airport pairs (route_key_low = route_key_high) are NOT routes (CLAUDE.md, routePair.ts):
@@ -75,9 +75,9 @@ SELECT count(*) FROM (
 
 -- name: sitemap_aircraft
 -- NOT count(DISTINCT aircraft_type) -- that is fact_present_aircraft_codes, a different
--- measure that already exists, and it returns 112 where the sitemap serves 110. Two steps
--- separate them, both in sitemap_aircraft.sql: the URL grain is `short_name`, so 112 codes
--- collapse to 111 names, and `HAVING count(DISTINCT t.code) = 1` drops CE-180, the one name
+-- measure that already exists, and it returns 113 where the sitemap serves 111. Two steps
+-- separate them, both in sitemap_aircraft.sql: the URL grain is `short_name`, so 113 codes
+-- collapse to 112 names, and `HAVING count(DISTINCT t.code) = 1` drops CE-180, the one name
 -- identifying two fact-present codes (030, 031), which resolves `ambiguous` and renders a 404
 -- rather than a page. A measure that skipped either step would be counting pages the site
 -- does not serve.
@@ -195,10 +195,48 @@ SELECT count(*) FROM mart_route_health WHERE p12_months_present = 0;
 -- what the ratio could be computed from.
 SELECT count(*) FROM mart_route_health WHERE t12_departures_scheduled = 0;
 
--- name: route_health_null_overlap
--- The two live NULL reasons OVERLAP. Never sum them without subtracting this.
+-- name: route_health_unmeasured_prior
+-- The third NULL reason: the pair FILED in the prior window and none of it can be measured,
+-- because every filing was quarantined (the sums are NULL) or carried no seats or departures.
 SELECT count(*) FROM mart_route_health
-WHERE p12_months_present = 0 AND t12_departures_scheduled = 0;
+WHERE p12_months_present >= 1
+  AND (coalesce(p12_seats, 0) = 0 OR coalesce(p12_departures_performed, 0) = 0);
+
+-- name: route_health_null_overlap
+-- The NULL reasons OVERLAP: pairs with no usable prior window AND no filed schedule. Never sum
+-- the reasons without subtracting this. The two prior-window reasons exclude each other by
+-- predicate, so this one count covers every overlap there is.
+SELECT count(*) FROM mart_route_health
+WHERE (p12_months_present = 0
+       OR coalesce(p12_seats, 0) = 0 OR coalesce(p12_departures_performed, 0) = 0)
+  AND t12_departures_scheduled = 0;
+
+-- name: route_birth_rows
+-- Route Birth Tracker's qualifying population: watch_new_routes.sql's own two predicates. Its
+-- two subsets below are SERVED COPY (ReEntryNote, app/src/app/watch/[preset]/page.tsx), which is
+-- why they are generated: the page states them to every visitor.
+SELECT count(*) FROM mart_route_health
+WHERE route_key_low <> route_key_high AND p12_months_present = 0;
+
+-- name: route_birth_reentries
+-- Of those, the pairs the SAME carrier had already filed in some month before the prior window.
+SELECT count(*) FROM mart_route_health m
+WHERE m.route_key_low <> m.route_key_high AND m.p12_months_present = 0
+  AND EXISTS (SELECT 1 FROM fct_route_month r
+              WHERE r.op_airline_id = m.op_airline_id
+                AND r.route_key_low = m.route_key_low
+                AND r.route_key_high = m.route_key_high
+                AND r.year_month < m.p12_start_month);
+
+-- name: route_birth_other_carrier
+-- Of those, the pairs a DIFFERENT carrier filed inside the prior window.
+SELECT count(*) FROM mart_route_health m
+WHERE m.route_key_low <> m.route_key_high AND m.p12_months_present = 0
+  AND EXISTS (SELECT 1 FROM fct_route_month r
+              WHERE r.op_airline_id <> m.op_airline_id
+                AND r.route_key_low = m.route_key_low
+                AND r.route_key_high = m.route_key_high
+                AND r.year_month BETWEEN m.p12_start_month AND m.p12_end_month);
 
 -- name: route_health_same_airport_rows
 SELECT count(*) FROM mart_route_health WHERE route_key_low = route_key_high;

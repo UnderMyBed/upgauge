@@ -139,9 +139,9 @@ describe("the default export's card input", () => {
   });
 
   // QUARANTINE BESIDE REAL TRAFFIC, which is what makes the gate's second operand undeletable.
-  // AKP-FAI filed 6 quarantined rows AND stateable traffic across 2 carriers in this window. Its
+  // AKP-FAI filed 5 quarantined rows AND stateable traffic across 2 carriers in this window. Its
   // measures are honest and its sixth stat must stay the carrier count.
-  // MUTANT: key `cardSixthStat` on `quarantinedRows > 0` alone -> `Quarantined 6` here -> red.
+  // MUTANT: key `cardSixthStat` on `quarantinedRows > 0` alone -> `Quarantined 5` here -> red.
   it("keeps the carrier count where quarantined rows sit beside stateable traffic", async () => {
     const input = await cardInputFor("AKP-FAI");
     expect(input.stats[5]).toEqual({ label: "Carriers", value: "2" });
@@ -150,7 +150,7 @@ describe("the default export's card input", () => {
 
   // THE OTHER ABSENCE. ATL-CAK filed 67 months and nothing since 2022-06, so the trailing-12
   // pivot returns NO rows -- unknowable for a reason quarantine had no part in, which is the
-  // state 12,201 of this database's route pairs are in.
+  // state 12,489 of this database's route pairs are in.
   // MUTANT: key `cardSixthStat` on `totals.seats === null` alone -> `Quarantined 0` here, naming
   // the one cause it is not and withholding nothing that would explain the dashes -> red.
   // MUTANT: seed `sumColumn` at 0 -> the first five stop being dashes -> red.

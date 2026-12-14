@@ -148,7 +148,7 @@ describe("findCrossover", () => {
     // Measured against the built upgauge.duckdb: the A321nXLR is the #1 type by seats in
     // every year 2015-2026 on JFK-LAX, so the flagship route this project demos carries NO
     // annotation. Neither do
-    // 4,152 of the 16,345 routes whose chart draws (25.4%)
+    // 4,209 of the 16,593 routes whose chart draws (25.4%)
     // -- the population that reaches this function at all, `prepareMixPlot` having returned
     // early on the rest -- which is why null is an ordinary outcome rather than an edge case.
     //

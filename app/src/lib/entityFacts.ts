@@ -100,13 +100,12 @@ export function sumTotals(rows: Record<string, unknown>[]): EntityTotals {
   // arrives NULL, and this used to restate that as zero TWICE OVER: `?? 0` in the mapper, and a
   // `+` fold that would have coerced it anyway. Deleting one and not the other is not a fix.
   //
-  // Measured over the trailing 12 (2026-06 warehouse), and the page count is the one that
-  // matters: 12 route pairs have no un-quarantined filing at all, and all 12 are REACHABLE
-  // pages -- none is same-airport this window. Two aircraft types are in the same state (BTS 201
-  // `/aircraft/TRISLNDR` and 489 `/aircraft/SHORT360`, both F4 in 2025-08 with 5 and 27
-  // PERFORMED departures against a filed seat count of 0), which issue #121 did not measure and
-  // which is why the footprint is 14 pages and not 12. No carrier is in that state in this
-  // window.
+  // Measured over the trailing 12 (2026-09 warehouse), and the page count is the one that
+  // matters: 15 route pairs have no un-quarantined filing at all, and all 15 are REACHABLE
+  // pages -- none is same-airport this window. No aircraft type and no carrier is in that state
+  // in this window, so the footprint is those 15 pages. A type can be: every
+  // row BTS 201 `/aircraft/TRISLNDR` and 489 `/aircraft/SHORT360` ever filed is a quarantined
+  // 2025-08 one, so any trailing 12 holding that month puts both pages in it.
   const seats = sumColumn(rows, "seats");
   const passengers = sumColumn(rows, "passengers");
   const departures = sumColumn(rows, "departures_performed");
@@ -164,7 +163,7 @@ export function routeTitle(canonical: string): string {
 
 /** The pair's two airports in the order the CANONICAL SLUG spells them, which is alphabetical
  * by code and is NOT the order `low`/`high` arrive in (that one is by airport id). The two
- * disagree for 215 of 22,635 routes -- IFP-IAH is one: id order is IFP,IAH but the header reads
+ * disagree for 216 of 22,947 routes -- IFP-IAH is one: id order is IFP,IAH but the header reads
  * "IAH–IFP". Pairing each half of `canonical` back to its airport BY CODE, rather than assuming
  * `canonical.split("-")` lines up with `[low, high]`, keeps a displayed name attached to the
  * code it is actually under. A `JFK–LAX`-shaped fixture cannot fail this way, so any test for

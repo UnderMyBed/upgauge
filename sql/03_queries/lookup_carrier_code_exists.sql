@@ -7,12 +7,12 @@
 -- carries no T-100 Segment rows for" -- PA (Pan American World Airways, airline_ids 20384 and
 -- 20386, plus 20389 Florida Coastal Airlines) is in dim_carrier three times over and fails
 -- lookup_carrier_by_code.sql's fact-presence filter all three times; ZZ is in dim_carrier not
--- at all. Measured: 1,543 of dim_carrier's 1,657 distinct codes have no fact-present holder,
--- and 94 of those 1,543 name MORE THAN ONE airline -- worst case 3, PA -- see
+-- at all. Measured: 1,546 of dim_carrier's 1,660 distinct codes have no fact-present holder,
+-- and 95 of those 1,546 name MORE THAN ONE airline -- worst case 3, PA -- see
 -- docs/data/invariants.md § Entity resolution.
 --
 -- Unlike lookup_airport_code_exists.sql, this returns `id` and `name` alongside `code`, not
--- code alone: a carrier code can be held by more than one airline_id (112 codes, unscoped --
+-- code alone: a carrier code can be held by more than one airline_id (113 codes, unscoped --
 -- lookup_carrier_by_code.sql's header), so a 404 built from this cannot say "<code> is <name>"
 -- without silently picking a holder -- the exact AUS/VX failure lookup_carrier_by_code.sql's
 -- own fact-presence filter exists to refuse, one dimension over. The caller

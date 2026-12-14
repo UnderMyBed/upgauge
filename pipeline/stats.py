@@ -64,7 +64,11 @@ _SCALAR = frozenset(
         "route_health_null_score",
         "route_health_no_prior_window",
         "route_health_no_schedule",
+        "route_health_unmeasured_prior",
         "route_health_null_overlap",
+        "route_birth_rows",
+        "route_birth_reentries",
+        "route_birth_other_carrier",
         "route_health_same_airport_rows",
         # The crossover annotation's population and its complement (#182). Both measured, and
         # `crossover + none = sitemap_routes` checks that the two blocks COUNT THE SAME NUMBER

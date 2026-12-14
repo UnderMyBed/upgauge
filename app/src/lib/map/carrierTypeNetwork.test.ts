@@ -138,7 +138,7 @@ describe("drawableRoutes", () => {
   });
 
   it("sets same-airport seats aside rather than drawing or discarding them", () => {
-    // A zero-length great circle cannot be an arc, but 598,829 seats sit on such rows across
+    // A zero-length great circle cannot be an arc, but 601,515 seats sit on such rows across
     // the trailing 12 and silently dropping them would put the map's stated total out of step
     // with the page around it. Kept out of `routes` -- so out of totalRoutes -- and surfaced.
     const view = drawableRoutes(
@@ -167,7 +167,7 @@ describe("drawableRoutes", () => {
   it("gates the same-airport category on its COUNT, not on its seat total", () => {
     // A same-airport group that flew with zero filed seats. Today the warehouse cannot produce
     // one -- normalize_t100_segment.sql:81 quarantines `seats = 0 AND departures_performed > 0`,
-    // verified across 129,502 groups -- so this fixture describes what happens if that rule ever
+    // verified across 132,039 groups -- so this fixture describes what happens if that rule ever
     // narrows. `sameAirportRoutes` sees it; `sameAirportSeats` alone reports 0 and would send a
     // view whose only content is this filing to a null map.
     const view = drawableRoutes([row(700, 700, 0, 0, 4)], DL, TYPE_614);
@@ -249,7 +249,7 @@ describe("hasNothingToShow", () => {
   it("asks the same-airport COUNT, not the seat total", () => {
     // A same-airport group that flew with zero filed seats. The live path cannot produce one
     // today (normalize_t100_segment.sql:81 quarantines `seats = 0 AND departures_performed > 0`,
-    // verified across 129,502 groups), so this is the only place the two gates can be told
+    // verified across 132,039 groups), so this is the only place the two gates can be told
     // apart -- and if that quarantine rule ever narrows, the seat-gated form silently returns no
     // map for a view whose only content is this filing.
     expect(hasNothingToShow(view({ sameAirportRoutes: 1, sameAirportSeats: 0 }))).toBe(false);

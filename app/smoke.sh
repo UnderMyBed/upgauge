@@ -316,10 +316,10 @@ gauge_delta_column() { # gauge_delta_column <table-html>
 # It pins NO fixture, which is the point. #147 replaced a "leads with AS LAX-OGG" label whose
 # check was a substring test, and the obvious repair -- extract row 1 and keep the named
 # carrier-route -- was measured and rejected: replaying mart_route_health's own window over the
-# last 24 monthly rebuilds, the rank-1 pair changed in 4 of 23 steps upgauging and 7 of 23
+# 24 monthly rebuilds to 2026-05, the rank-1 pair changed in 4 of 23 steps upgauging and 7 of 23
 # downgauging, so a rank pin on both tables survives a BTS refresh roughly 58% of the time. This
 # check is instead true of EVERY warehouse, which is also why it is not `check_dataset`-gated:
-# unlike the four pinned needles in section 14b it still runs under SMOKE_DATASET_PINNED=0,
+# unlike the pinned needles in section 14b it still runs under SMOKE_DATASET_PINNED=0,
 # where those skip and the page's ordering would otherwise be unasserted entirely.
 #
 # THE SERVED ROW ORDER IS THE QUERY'S ORDER, and that is a dependency rather than a given.
@@ -327,8 +327,8 @@ gauge_delta_column() { # gauge_delta_column <table-html>
 # -- which would break monotonicity on a page that is entirely correct. It cannot here:
 # mart_route_health's own admission gate is `t12_departures_performed >= 30 * t12_months_flown`
 # (200_mart_route_health.sql), the SAME rule lib/floor.ts applies, so every row it emits is on or
-# above the floor. Measured: 0 of 5,675 mart rows are below floor, and the two rendered tables
-# bottom out at 30.83 (upgauge) and 34.71 (downgauge) departures/month. If that gate and floor.ts
+# above the floor. Measured: 0 of 5,668 mart rows are below floor, and the two rendered tables
+# bottom out at 32.75 (upgauge) and 31.80 (downgauge) departures/month. If that gate and floor.ts
 # ever diverge this goes red -- correctly, because a ranked leaderboard would then be reordering
 # itself under the reader.
 #
@@ -339,7 +339,7 @@ gauge_delta_column() { # gauge_delta_column <table-html>
 # and a mismatch is a FAIL naming both numbers.
 #
 # The comparison is NON-strict. The column is rounded to one decimal for display and real ties
-# survive that -- the upgauge table renders 35.5 twice and 32.2 twice on the current warehouse.
+# survive that -- the upgauge table renders 36.9, 36.4 and 32.4 twice each on the current warehouse.
 # Rounding is order-preserving, so a correctly ordered query cannot produce a violation here,
 # but a strict comparison would red-flag those ties on a correct page.
 check_gauge_sorted() { # check_gauge_sorted <name> <table-html> <desc|asc>
@@ -367,6 +367,29 @@ check_gauge_sorted() { # check_gauge_sorted <name> <table-html> <desc|asc>
   else
     printf '  ok   %s\n' "$name"
   fi
+}
+
+# M4a's rule on a /watch page: a resolved carrier renders its code, never the bare AIRLINE_ID.
+#
+# NAMES NO CARRIER, because which carriers hold a leaderboard is a ranking: OO held one row of
+# Route Death Watch's 25 on two consecutive releases, so `>OO<` there was one row from failing a
+# production image build over a correct page. Counted per DATA ROW instead, which is also the
+# stronger claim -- one resolved carrier beside 24 bare ids satisfies any single-code needle. An
+# AIRLINE_ID is five digits and every count on these tables is comma-grouped, so a bare five-digit
+# cell is nothing else.
+check_carriers_resolved() { # check_carriers_resolved <page-label> <body>
+  local nrows ncodes
+  nrows=$(data_rows "$2" | awk 'END { print NR }')
+  ncodes=$(data_rows "$2" \
+    | awk '/<a href="\/carrier\/[A-Z0-9]+"><abbr title="[^"]+">[A-Z0-9]+<\/abbr><\/a>/ { n++ } END { print n + 0 }')
+  if [ "$nrows" -ge 1 ] && [ "$ncodes" = "$nrows" ]; then
+    printf '  ok   %s\n' "$1: every data row renders a linked carrier code"
+  else
+    printf '  FAIL %s\n       %s of %s data rows carry one\n' \
+      "$1: every data row renders a linked carrier code" "$ncodes" "$nrows"
+    FAILED=1
+  fi
+  check_not_re "$1: renders no bare AIRLINE_ID" "$2" '>[0-9]{5}<'
 }
 
 # The one check in this file that reads BYTES instead of a text haystack, because an OG card is
@@ -426,6 +449,14 @@ check_png() { # check_png <name> <path>
 # reports "ok" for less coverage than the reader assumes. Structural facts that stay true across
 # an advance (a route exists, a page renders a table, a header is set) are NOT in this set --
 # marking those too would make the flag a blanket off-switch by another name.
+#
+# AN ABSENCE IS A MEASUREMENT TOO. "This carrier draws no diff panel", "ORD has no quarantined
+# route" and "AS is under the arc cap" carry no number and read as structure, but a few ordinary
+# filings make each of them false -- and an unpinned check that a correct dataset can redden does
+# not fail a PR, it fails every production image build until someone reads the log. So the test for
+# this set is "could a CORRECT newer dataset turn this red with the code unchanged?", not "does the
+# needle contain a figure?". Unpinned is for permanent history (VX's last filing is 2018-03), for
+# pages no refresh will empty, and for checks that name no subject at all.
 #
 # One helper, dispatching to the underlying check FUNCTION named as its own first argument --
 # not three near-identical copies, one per check()/check_not()/check_re() -- since all three
@@ -1100,7 +1131,7 @@ check "chart: the rest of the page still server-renders"      "$BODY" '>DL<'
 # chart -- which is the specific failure the spec forbids ("it must never fall back to
 # labelling the largest type"). Both routes are measured against the built warehouse:
 # JFK-LAX's A321nXLR leads every year 2015-2026 -- no crossover, as for
-# 4,152 of the 16,345 routes whose chart draws (25.4%), the only ones that reach findCrossover --
+# 4,209 of the 16,593 routes whose chart draws (25.4%), the only ones that reach findCrossover --
 # and ATL-MCO's leader goes A321nXLR -> B757-2 in 2018. If a data refresh moves ATL-MCO's
 # crossover this check fails loudly and is re-measured; that is the point of pinning the
 # derived string rather than the word.
@@ -1113,7 +1144,7 @@ check "chart: the rest of the page still server-renders"      "$BODY" '>DL<'
 # rename can redden this check without any underlying fact changing -- re-measure before
 # assuming a data movement.
 check_dataset check_not "chart: a route with no crossover gets NO annotation (JFK-LAX)" "$BODY" 'overtakes'
-# The negative half of the gap pair below. JFK-LAX filed in all 138 months of the window
+# The negative half of the gap pair below. JFK-LAX filed in all 141 months of the window
 # (measured), so it must claim no gaps AND draw each band in exactly one piece.
 check_not "chart: a route with no gaps claims none (JFK-LAX)" "$BODY" 'no filings'
 #
@@ -1147,12 +1178,12 @@ done
 BODY=$(curl -s --max-time 30 "${BASE}/route/ATL-MCO")
 check_dataset check "chart: a route with one gets the derived annotation (ATL-MCO)" "$BODY" 'B757-2 overtakes A321nXLR · 2018'
 
-# M4c final review, F1, IN THE SERVED BYTES. HNL-LAS (7.07 M seats over the window) filed
+# M4c final review, F1, IN THE SERVED BYTES. HNL-LAS (7.47 M seats over the window) filed
 # nothing at all for 2020-04..2020-09 -- six months INSIDE the --panel-2 band this chart
 # labels "COVID -- in window on purpose." The shipped M4c built its x domain from the months
 # PRESENT in the pivot result, so those six were not on the axis and Plot drew one straight
 # edge from 37,441 seats down to 6,804 across them; a reader read roughly 30k, 22k, 15k seats
-# for months that filed nothing. 14,378 of 23,167 route pairs (62%) have such a gap.
+# for months that filed nothing. 14,629 of 23,483 route pairs (62%) have such a gap.
 #
 # Two claims, because the sentence alone would be satisfied by a chart that says "6 months"
 # and still draws across them: the page STATES the absence, and the darkest band arrives as
@@ -1183,7 +1214,7 @@ check_re "route: the heatmap's label states the unfiled months (HNL-LAS)" "$BODY
 # 2022-06, and nothing since; the chart is fetched over the full window but can only draw to
 # 2022-06. The line shipped naming the REQUESTED window, putting "the full window · 2015-01 →
 # 2026-05" above a chart that stops in 2022 -- the aria-label was already right, so only the
-# text a sighted reader sees was wrong. 12,201 of 23,167 pairs last filed before the current
+# text a sighted reader sees was wrong. 12,489 of 23,483 pairs last filed before the current
 # trailing-12 window, so this branch is the majority case, not an edge.
 #
 # Checked HERE and not only in page.test.tsx because the fix's first form was `chart: {a} → {b}`
@@ -1194,7 +1225,7 @@ BODY=$(curl -s --max-time 30 "${BASE}/route/ATL-CAK")
 check_dataset check     "chart: a subject that stopped filing names ITS range (ATL-CAK)" "$BODY" 'chart: 2015-01 → 2022-06'
 check_dataset check_not "chart: ...and does not claim the full window there"            "$BODY" 'chart: the full window'
 
-# Page weight, recorded rather than asserted: the chart is ~138 months x 6 bands of path data
+# Page weight, recorded rather than asserted: the chart is ~141 months x 6 bands of path data
 # on a force-dynamic page, and M4d mounts this same component on three more pages. A threshold
 # here would be a number invented in a shell script; the measurement is the useful part.
 printf '  note %s bytes of HTML for /route/JFK-LAX (32,087 before the chart, M4c task 6)\n' \
@@ -1232,12 +1263,12 @@ BODY=$(curl -s --max-time 30 "${BASE}/airport/SEA")
 check     "airport: renders the code"        "$BODY" '>SEA<'
 check     "airport: DATA AS OF is present"   "$BODY" 'DATA AS OF'
 # The one figure that distinguishes this page's implementation from the plausible wrong one.
-# `origin OR dest` at SEA over 2025-07..2026-06 is 53,343,024 seats; an origin-only page renders
-# every stat, row and band in the right shape and reads 26,695,264. Carrier and aircraft-type
-# COUNTS are identical either way (13 and 25), so they are not discriminators -- see
+# `origin OR dest` at SEA over 2025-10..2026-09 is 53,453,605 seats; an origin-only page renders
+# every stat, row and band in the right shape and reads 26,749,602. Carrier and aircraft-type
+# COUNTS are identical either way (12 and 25), so they are not discriminators -- see
 # docs/data/invariants.md § Route identity. Dropping the inclusion-exclusion overlap term
-# instead reads 53,355,039.
-check_dataset check "airport: counts BOTH endpoints, not just departures" "$BODY" '53,343,024'
+# instead reads 53,465,410.
+check_dataset check "airport: counts BOTH endpoints, not just departures" "$BODY" '53,453,605'
 check     "airport: says so in words"        "$BODY" 'at <b>both</b> endpoints'
 # `>14747<`, not a bare `14747`: SEA's airport_id legitimately appears in this page's Explorer
 # permalink (`f=endpoint_airport_id:14747` -- ONE link since M7, not the two origin/dest halves
@@ -1312,7 +1343,7 @@ check_re  "airport 404: the SENTENCE carries the requested code" "$BODY" 'We can
 check_rendered_404 "airport" "$BODY" 'Airport not found'
 
 # 10b. M7 Task 9: /airport/<code>?y=<year>, and the cache-header split hosting.md's § What
-# `proxy.ts` owns warns can only be seen by a served build. asOf is 2026-06 as measured (M4d's own
+# `proxy.ts` owns warns can only be seen by a served build. asOf is 2026-09 as measured (M4d's own
 # convention of hardcoding the current measured asOf elsewhere in this file, e.g. the carrier
 # chart-window check below) -- 2015-2025 are complete calendar years and 2026 is partial.
 BODY=$(curl -s --max-time 30 "${BASE}/airport/SEA?y=2019")
@@ -1322,7 +1353,7 @@ check_not "airport?y: a complete prior year is not called partial"   "$BODY" 'ca
 
 BODY=$(curl -s --max-time 30 "${BASE}/airport/SEA")
 check_dataset check "airport: the default view states the current year is partial" "$BODY" \
-  '2026 is a partial year — filed through June 2026 only.'
+  '2026 is a partial year — filed through September 2026 only.'
 check_dataset check "airport: the current year's own tick carries the asterisk" "$BODY" '>2026*<'
 
 HDRS=$(curl -s -o /dev/null -D - --max-time 30 "${BASE}/airport/SEA?y=2019")
@@ -1344,14 +1375,14 @@ check_not "airport?y=1999: ...and is never long-cached"              "$HDRS" "s-
 BODY=$(curl -s --max-time 15 "${BASE}/airport/SEA?y=1999")
 check_dataset check "airport?y=1999: names the offending value and the covered range" "$BODY" \
   'unknown year &#x27;1999&#x27; — this dataset covers 2015–2026'
-check_dataset check_not "airport?y=1999: does not silently fall back to the default view" "$BODY" '53,343,024'
+check_dataset check_not "airport?y=1999: does not silently fall back to the default view" "$BODY" '53,453,605'
 
 BODY=$(curl -s --max-time 15 "${BASE}/airport/SEA?y=nonsense")
 check     "airport?y=nonsense: malformed input is the same named error, not a 500" "$BODY" \
   'unknown year &#x27;nonsense&#x27;'
 
 # 10c. M7 Tasks 4-8: the airport network map, in the served HTML. ORD, not SEA -- it is the
-# database's own worst case (measured 274 destinations after the same-airport row is excluded,
+# database's own worst case (measured 272 destinations after the same-airport row is excluded,
 # vs. SEA's much smaller network), so this is the section that would first show a truncation or
 # a rendering blow-up if one existed. Same five-part discipline the comment above states for
 # every entity page (renders, Cache-Control, real-vs-bare id, chart/map svg, 404/308 caching),
@@ -1385,7 +1416,7 @@ check     "airport?y=nonsense: malformed input is the same named error, not a 50
 BODY=$(curl -s --max-time 30 "${BASE}/airport/ORD")
 check     "airport map: the network SVG is in the served HTML" "$BODY" \
   '<svg viewBox="0 12 960 532" width="960" height="532" role="img"'
-# The positive control for OQZ's two negatives below: on a page whose chart DOES draw, the
+# The positive control for the OQZ and LNI negatives below: on a page whose chart DOES draw, the
 # fleet-shading group and its COVID sentence must both be present. Without this, deleting the
 # group outright would satisfy every negative needle in this file.
 check     "airport map: a page whose chart draws DOES get the fleet-shading rail group" "$BODY" \
@@ -1400,24 +1431,24 @@ check     "airport map: ...and the COVID-window sentence the OQZ negatives are w
   "$BODY" 'COVID is in the window on purpose'
 check     "airport map: ...and a page that draws arcs DOES get the arc-rendering group" "$BODY" \
   'Arc rendering'
-# EXACTLY 274, not "at least" and not 275. ORD carries a same-airport row (53 rows / 77,795
+# EXACTLY 272, not "at least" and not 273. ORD carries a same-airport row (53 rows / 83,840
 # seats over the trailing 12 -- networkMap.ts's own NetworkMapInput doc) that renderNetworkMap
 # deliberately excludes from the drawn set (a same-airport great circle has zero length and
 # would draw an invisible mark atop the origin disc) while keeping its seats in the STATED
-# total -- so 275 arcs worth of destinations produce 274 polylines, and a mutant that drew the
-# same-airport row anyway would produce 275 here without moving any other check in this file.
+# total -- so 273 arcs worth of destinations produce 272 polylines, and a mutant that drew the
+# same-airport row anyway would produce 273 here without moving any other check in this file.
 # `count`, not `has`: presence alone cannot distinguish "the exclusion runs" from "it doesn't."
 #
 # NOT doubled the way M4c's chart-path checks are (a normal JSX SVG ships once in the HTML body
 # and again, `<`-escaped to `<`, in the RSC flight payload) -- measured directly against
-# this same served build: `<polyline` occurs exactly 274 times in the WHOLE response, because
+# this same served build: `<polyline` occurs exactly 272 times in the WHOLE response, because
 # this SVG is a single pre-serialized string injected via `dangerouslySetInnerHTML`
 # (NetworkMap.tsx), and Next's RSC payload re-encodes that string's own `<` as `<` before
 # embedding it, so the literal 4-byte substring `<polyline` never appears a second time. A
 # doubled-count assumption carried over from the chart checks would have made this section
-# assert 548 and fail against the real build.
-check_dataset check_re "airport map: exactly 274 polylines (same-airport arc excluded)" \
-  "$(count "$BODY" '<polyline')" '^274$'
+# assert 544 and fail against the real build.
+check_dataset check_re "airport map: exactly 272 polylines (same-airport arc excluded)" \
+  "$(count "$BODY" '<polyline')" '^272$'
 # An inset label -- ORD's own network reaches ak/hi/car (measured against this served build;
 # no ORD route touches a Pacific panel, which is why section 10b uses GUM), each drawn as a
 # labelled `<rect>`+`<text>` frame (INSETS,
@@ -1479,12 +1510,14 @@ check     "airport map ?y=nonsense: names the offending year" "$BODY" 'unknown y
 # exists for exactly this reason and says so; this is its Pacific half.
 #
 # /airport/GUM is the subject: its trailing-12 network reaches `pac` (SPN, ROP), `hi` (HNL)
-# and `us` (SFO). Needles measured against a real served build, not copied from source --
+# and `us` (SFO). The canvas is the one dated needle: `0 12 960 532` needs the conterminous panel,
+# and GUM reaches it on ONE filing (GUM-SFO, 2026-04) that leaves the trailing 12 at asOf 2027-04.
+# Needles measured against a real served build, not copied from source --
 # `data-panel="pac"` occurs twice (the GU path and the MP path) and `MARIANAS` twice (the
 # `<text>` label, plus the RSC payload's copy, which escapes the SVG string's own angle
 # brackets but not the plain word between them -- see the ALASKA comment above).
 BODY=$(curl -s --max-time 30 "${BASE}/airport/GUM")
-check     "airport map GUM: the network SVG is in the served HTML" "$BODY" \
+check_dataset check "airport map GUM: the network SVG is in the served HTML" "$BODY" \
   '<svg viewBox="0 12 960 532" width="960" height="532" role="img"'
 # The label, not just the frame: `pac` was "PACIFIC" until #111 split American Samoa and
 # Midway into their own panels, at which point a panel holding only the Marianas could not
@@ -1536,7 +1569,7 @@ check_dataset check     "airport map MDY 2021: Midway's own origin disc is insid
 # Every measure is `SUM(x) FILTER (WHERE NOT is_quarantined)`, so such a pair sums to NULL, and
 # `?? 0` used to turn that into an ordinary arc reading 0 seats and 0 departures -- drawn dotted
 # and muted below DEPARTURE_FLOOR, which SAYS "barely flown" about a pair the data cannot
-# describe. Worse than unsupported: all 12 such pairs over the trailing 12 are quarantined
+# describe. Worse than unsupported: 14 of the 15 such pairs over the trailing 12 are quarantined
 # `zero_seats`, meaning the aircraft PERFORMED a departure and filed no seats, so the drawn
 # "0 departures" contradicted the filing behind it.
 #
@@ -1545,74 +1578,55 @@ check_dataset check     "airport map MDY 2021: Midway's own origin disc is insid
 # the wholly-quarantined pairs at route grain before touching a needle; docs/data/invariants.md
 # § A wholly-quarantined group sums to NULL carries the query and the current measurement.
 
-# Bettles: 17 route-grain rows over the trailing 12, one of them the wholly-quarantined BTT-UMT.
+# Bettles: 19 route pairs over the trailing 12, one of them the wholly-quarantined ATK-BTT.
 BODY=$(curl -s --max-time 30 "${BASE}/airport/BTT")
 check_dataset check "airport BTT: the network SVG is in the served HTML" "$BODY" \
   '<svg viewBox="0 354 960 190" width="960" height="190" role="img"'
-# A COUNT, not a presence check, for the reason ORD's 274 gives one section up: presence cannot
-# distinguish "the quarantined pair was excluded" from "it was drawn as zero". 16 arcs reach the
-# renderer and one is same-airport, so 15 polylines are drawn; the pre-#114 `?? 0` draws 16.
-check_dataset check_re "airport BTT: exactly 15 polylines (the quarantined pair is not one)" \
-  "$(count "$BODY" '<polyline')" '^15$'
+# A COUNT, not a presence check, for the reason ORD's 272 gives one section up: presence cannot
+# distinguish "the quarantined pair was excluded" from "it was drawn as zero". 18 stateable pairs
+# reach the renderer and one is same-airport, so 17 polylines are drawn; `?? 0` would draw 18.
+check_dataset check_re "airport BTT: exactly 17 polylines (the quarantined pair is not one)" \
+  "$(count "$BODY" '<polyline')" '^17$'
 # The disclosure a sighted reader actually sees -- rendered as HTML beneath the map, not only in
 # the aria-label. The em dash is U+2014 written LITERALLY: NetworkMap.tsx builds this from a JS
 # string, so React emits the raw code point and a needle copied off an `&mdash;` could never fire.
 check_dataset check "airport BTT: the quarantined pair is disclosed with a count and a reason" \
   "$BODY" '1 quarantined route not drawn — failed an invariant, never clamped.'
 
-# American Creek: the case the disclosure exists for. OQZ's ENTIRE trailing-12 network is one
-# wholly-quarantined pair -- its only row in the dataset, GAL->OQZ, 8V, 2025-08, `zero_seats` --
-# so there is nothing to draw and everything to say, and `sitemap.ts` lists it, because OQZ is
-# one of four airports that resolve only via quarantined rows. Before #114 this page's
-# single arc was the fabricated one.
+# Lonely AS: the case the disclosure exists for. LNI's ENTIRE trailing-12 network is one
+# wholly-quarantined pair -- AIN-LNI, 8V, 2026-08, `zero_seats` -- so there is nothing to draw and
+# everything to say. It is the only airport in that state on this warehouse.
 #
 # WHAT IS SERVED-ONLY HERE IS THAT A REAL PAGE REACHES THE RULE, not the rule itself: the
 # rendering is pinned window-independently by the constructed rows in
 # `app/src/app/airport/[code]/page.test.tsx`, which no refresh can walk out of the window. These
-# needles are the live half, and the live half expires -- OQZ's one row leaves the trailing 12 at
-# asOf 2026-08 and the page becomes the empty-window state, so triage the WINDOW first and move
-# the subject (JZM is the only other wholly-quarantined airport on 2026-06, and its chart draws,
-# so it is not a substitute) rather than relaxing an assertion.
-BODY=$(curl -s --max-time 30 "${BASE}/airport/OQZ")
-check_dataset check "airport OQZ: the map still renders with nothing drawable" "$BODY" \
+# needles are the live half, and the live half expires -- LNI's one row leaves the trailing 12 at
+# asOf 2027-08 and the page becomes the empty-window state, so triage the WINDOW first and move
+# the subject rather than relaxing an assertion.
+BODY=$(curl -s --max-time 30 "${BASE}/airport/LNI")
+check_dataset check "airport LNI: the map still renders with nothing drawable" "$BODY" \
   '<svg viewBox="0 354 960 190" width="960" height="190" role="img"'
-check_dataset check_re "airport OQZ: draws no arc at all" "$(count "$BODY" '<polyline')" '^0$'
-check_dataset check "airport OQZ: and still says why the map is empty" "$BODY" \
+check_dataset check_re "airport LNI: draws no arc at all" "$(count "$BODY" '<polyline')" '^0$'
+check_dataset check "airport LNI: and still says why the map is empty" "$BODY" \
   '1 quarantined route not drawn'
 # The pair's far endpoint must not appear as a destination label -- that is the fabricated arc
 # coming back, and it is the one thing the polyline count alone would not name.
-check_dataset check_not "airport OQZ: no destination label for the undrawable pair" "$BODY" '>GAL<'
+check_dataset check_not "airport LNI: no destination label for the undrawable pair" "$BODY" '>AIN<'
 
 # #123, ON THE SURFACE IT WAS REPORTED ON. Two symptoms of one cause, and both are things only a
 # served build can show: the rail is composed by a Server Component and the canvas size is
 # decided inside the SVG string, so a unit test sees each in isolation and neither in the page.
 #
-# 1. THE RAIL MUST NOT EXPLAIN A CHART THAT WAS NOT DRAWN. OQZ has exactly one filed month, so
-#    `AircraftMixChart` takes its `plot === null` branch and prints a line of text -- while the
-#    legend rail rendered the two gauge swatches and the COVID-window sentence beside it. Both
-#    needles are NEGATIVE, because the positive form ("the group is present") passes under the
-#    bug; the positive control is on ORD below, where a chart genuinely draws.
-#    Written in the bytes React EMITS: both strings are plain ASCII in the source with no entity
-#    and no apostrophe, so they survive JSX compilation unchanged -- checked against the served
-#    page, where they occur 0 times here and twice on ORD (once in the HTML, once in the RSC
-#    payload, the same doubling every other text needle in this file sees).
-check_dataset check_not "airport OQZ: no fleet-shading rail group, because no chart was drawn" \
-  "$BODY" 'Fleet shading'
-check_dataset check_not "airport OQZ: and no COVID-window sentence about a ramp that is not there" \
-  "$BODY" 'COVID is in the window on purpose'
-# THE SAME RULE, ON THE GROUP NEXT DOOR. Every row of "Arc rendering" describes an ARC, and this
-# page draws none -- a hub map still paints its origin disc, so "a map rendered" is the wrong gate
-# there too. The MAP itself must stay: it carries the quarantine disclosure this whole block exists
-# for, so the repair is to drop the group, never the map.
-check_dataset check_not "airport OQZ: no arc-rendering rail group either, because no arc was drawn" \
+# 1. THE RAIL MUST NOT EXPLAIN AN ARC THAT WAS NOT DRAWN. Every row of "Arc rendering" describes
+#    an ARC, and LNI's map draws none -- a hub map still paints its origin disc, so "a map
+#    rendered" is the wrong gate. The MAP itself must stay: it carries the quarantine disclosure
+#    this whole block exists for, so the rule drops the group, never the map.
+#    Written in the bytes React EMITS, as are the two needles below: plain ASCII in the source with
+#    no entity and no apostrophe, so they survive JSX compilation unchanged.
+check_dataset check_not "airport LNI: no arc-rendering rail group, because no arc was drawn" \
   "$BODY" 'Arc rendering'
-# NOT VACUOUS: the rail is mounted and carries the groups this page genuinely earns -- a rail
-# that failed to render at all would satisfy all three negatives above. `Gauge rail` is
-# unconditional and its axis IS drawn here (tickless, since the one row's gauge is unknowable).
-check_dataset check "airport OQZ: the rail is still mounted, with the groups the page does earn" \
-  "$BODY" 'Gauge rail'
 
-# 2. THE CANVAS IS CROPPED TO THE PANELS THAT CARRY POINTS. OQZ's network is entirely Alaskan,
+# 2. THE CANVAS IS CROPPED TO THE PANELS THAT CARRY POINTS. LNI's network is entirely Alaskan,
 #    so the conterminous panel is not in the picture: the viewBox needle above reads
 #    `0 354 960 190` against the `0 12 960 532` a conterminous page serves -- an Alaska-only
 #    network must not spend the lower 48's height on blank canvas above a small ALASKA inset,
@@ -1623,9 +1637,31 @@ check_dataset check "airport OQZ: the rail is still mounted, with the groups the
 #    `HEIGHT` in segmentMap.ts -- 544, derived from the panel rects, and what `cropWindow` emits
 #    when it crops nothing. Re-read it there rather than remembering it: a needle naming a height
 #    no build emits prints ok unconditionally.
-check_dataset check "airport OQZ: the canvas is cropped to the Alaska band, not the full 544" \
-  "$BODY" 'height="190"'
-check_dataset check_not "airport OQZ: the full-canvas height is gone" "$BODY" 'height="544"'
+#    ANCHORED ON THE WIDTH: LNI's chart draws, and its mid render is an SVG 540 wide and also 190
+#    tall, so a bare `height="190"` is answered by the chart with the map uncropped.
+check_dataset check "airport LNI: the canvas is cropped to the Alaska band, not the full 544" \
+  "$BODY" 'width="960" height="190"'
+check_dataset check_not "airport LNI: the full-canvas height is gone" "$BODY" 'height="544"'
+
+# 3. THE RAIL MUST NOT EXPLAIN A CHART THAT WAS NOT DRAWN. A SEPARATE SUBJECT, because LNI's chart
+#    does draw (2015-09 and 2025-09 are stateable). American Creek (OQZ) has exactly one row in the
+#    dataset -- GAL-OQZ, 8V, 2025-08, quarantined -- so `AircraftMixChart` takes its `plot === null`
+#    branch and prints a line of text, and the rail must not carry the two gauge swatches or the
+#    COVID-window sentence beside it. The chart covers the full window, so this does not expire with
+#    the trailing 12; a second OQZ filing would end it. Both needles are NEGATIVE, because the
+#    positive form ("the group is present") passes under the bug; the positive control is on ORD
+#    above, where a chart genuinely draws.
+BODY=$(curl -s --max-time 30 "${BASE}/airport/OQZ")
+check_dataset check "airport OQZ: the chart's place is taken by the sentence saying why" "$BODY" \
+  '1 month of filings in this window, wholly quarantined'
+check_dataset check_not "airport OQZ: no fleet-shading rail group, because no chart was drawn" \
+  "$BODY" 'Fleet shading'
+check_dataset check_not "airport OQZ: and no COVID-window sentence about a ramp that is not there" \
+  "$BODY" 'COVID is in the window on purpose'
+# NOT VACUOUS: the rail is mounted and carries the groups this page genuinely earns -- a rail
+# that failed to render at all would satisfy both negatives above. `Gauge rail` is unconditional.
+check_dataset check "airport OQZ: the rail is still mounted, with the groups the page does earn" \
+  "$BODY" 'Gauge rail'
 
 # #122, ON A SERVED PAGE, AND THE FIXTURE IS THE DEFECT ITSELF. The Caribbean inset's frame used
 # to be drawn over the bottom-right of the conterminous panel, so 17 fact-present `us` airports
@@ -1652,11 +1688,13 @@ check_dataset check "airport MIA: and the subject disc sits above that frame, no
 # page ALREADY says "N quarantined rows excluded from these totals" in the endpoints table, so a
 # `quarantin` needle would match that and report a silent ok forever -- the exact class of
 # self-defect app/smoke.sh has shipped before. Paired with the ORD checks above on this same
-# path, so it cannot pass vacuously against an empty body.
+# path, so it cannot pass vacuously against an empty body. Dataset-pinned: a clean network is a
+# measurement, and one quarantined filing on any of ORD's 272 pairs that has no other makes this
+# disclosure correct.
 BODY=$(curl -s --max-time 30 "${BASE}/airport/ORD")
 check     "airport ORD: says nothing about quarantined ROUTES on a clean network" "$BODY" \
   'quarantined row'
-check_not "airport ORD: ...and states no quarantined-route disclosure"            "$BODY" \
+check_dataset check_not "airport ORD: ...and states no quarantined-route disclosure" "$BODY" \
   'quarantined route'
 
 # 10d. #118 -- the same NULL, one surface over: the endpoints TABLE and the stat strip.
@@ -1666,9 +1704,9 @@ check_not "airport ORD: ...and states no quarantined-route disclosure"          
 # correctly said "1 quarantined route not drawn" while the table underneath it reported the same
 # filing as 0 seats and 0 departures. Both halves of one page, disagreeing.
 #
-# OQZ (American Creek) is the whole-page case: ONE row in the entire dataset -- 2025-08, op_airline
-# 20333, seats 0.0, departures_performed 1.0, quarantined `zero_seats`, with OQZ as the
-# DESTINATION -- so its only table row and its stat strip are both unknowable.
+# LNI (Lonely AS) is the whole-page case: ONE row in the trailing 12 -- 2026-08, op_airline 20333,
+# seats 0.0, departures_performed 1.0, quarantined `zero_seats` -- so its only table row and its
+# stat strip are both unknowable.
 #
 # THE SEQUENCE IS THE NEEDLE, NOT THE DASH. `<td class="num">—</td>` is ALREADY served by the
 # buggy page: load factor and average gauge have zero denominators and render `—` either way, so
@@ -1678,32 +1716,32 @@ check_not "airport ORD: ...and states no quarantined-route disclosure"          
 # The dash is U+2014 written LITERALLY -- lib/format.ts's DASH is a JS string, so React emits the
 # raw code point, and a needle copied off an `&mdash;` could never fire.
 #
-# DATASET-PINNED as a block, for 10c's reason: a BTS revision that un-quarantines OQZ must redden
+# DATASET-PINNED as a block, for 10c's reason: a BTS revision that un-quarantines LNI must redden
 # this rather than silently stop testing anything. docs/data/invariants.md
 # § A wholly-quarantined group sums to NULL carries the query and the current measurement.
 #
-# AND IT EXPIRES, which is the likelier of the two reds by far: OQZ's only row is 2025-08, so at
-# asOf 2026-08 it leaves the trailing 12 and this page becomes the empty-window state 05A serves
+# AND IT EXPIRES, which is the likelier of the two reds by far: LNI's row is 2026-08, so at
+# asOf 2027-08 it leaves the trailing 12 and this page becomes the empty-window state 05A serves
 # below. Triage the window before hunting an un-quarantine that never happened. As in 10c, the
 # rendering rule is pinned window-independently by the constructed rows in
 # `app/src/app/airport/[code]/page.test.tsx`; these needles are here because the byte sequence
 # and the served prose are things only a served build can show.
-BODY=$(curl -s --max-time 30 "${BASE}/airport/OQZ")
-check_dataset check "airport OQZ: every measure cell is absence, in order" "$BODY" \
+BODY=$(curl -s --max-time 30 "${BASE}/airport/LNI")
+check_dataset check "airport LNI: every measure cell is absence, in order" "$BODY" \
   '<td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>'
-check_dataset check_not "airport OQZ: no measure cell is a fabricated zero" "$BODY" \
+check_dataset check_not "airport LNI: no measure cell is a fabricated zero" "$BODY" \
   '<td class="num">0</td>'
 # The stat strip, fed by the same fold one level up. Its COUNTS are real facts about what was
 # filed and must survive -- a page that blanked those too would pass the check_not vacuously.
-check_dataset check_not "airport OQZ: nor is the stat strip a fabricated zero" "$BODY" \
+check_dataset check_not "airport LNI: nor is the stat strip a fabricated zero" "$BODY" \
   '<div class="v">0</div>'
-check_dataset check "airport OQZ: the strip still counts the carrier that filed" "$BODY" \
+check_dataset check "airport LNI: the strip still counts the carrier that filed" "$BODY" \
   '<div class="k">Carriers</div><div class="v">1</div>'
 # The dash says nothing can be stated; the gutter says why. /airport rebuilds its rows in
 # TypeScript rather than handing DataTable a raw pivot row, so unlike the other four table
 # surfaces it carries `quarantine_reasons` through deliberately -- drop that and the title
 # silently degrades to the generic label while every other needle here stays green.
-check_dataset check "airport OQZ: the gutter carries the quarantine reason, not just the glyph" \
+check_dataset check "airport LNI: the gutter carries the quarantine reason, not just the glyph" \
   "$BODY" 'title="Quarantined — failed an invariant: zero_seats"'
 
 # THE PROSE THAT EXPLAINS THE DASHES, in the served bytes. Design review found the foot claiming
@@ -1711,23 +1749,23 @@ check_dataset check "airport OQZ: the gutter carries the quarantine reason, not 
 # dashes -- and whose Carriers and Destinations counts are counts OF that row, not figures net of
 # it. Built as ONE template literal in page.tsx so a raw-bytes grep can reach it: React's SSR puts
 # `<!-- -->` between adjacent expression children, which `textContent` skips and this does not.
-check_dataset check "airport OQZ: the foot explains the dashes instead of miscounting them" \
-  "$BODY" 'Every filing at OQZ in this window is quarantined'
+check_dataset check "airport LNI: the foot explains the dashes instead of miscounting them" \
+  "$BODY" 'Every filing at LNI in this window is quarantined'
 # /airport states TWO counts, so its tail is the plural one -- the single place the shared clause
 # genuinely varies between pages, and therefore the one worth pinning in the served bytes.
-check_dataset check "airport OQZ: ...and its tail names both counts" "$BODY" \
+check_dataset check "airport LNI: ...and its tail names both counts" "$BODY" \
   'The carrier and destination counts are counted from those rows, not net of them.'
-check_dataset check_not "airport OQZ: ...and does not claim the counts are net of an exclusion" \
+check_dataset check_not "airport LNI: ...and does not claim the counts are net of an exclusion" \
   "$BODY" 'excluded from these totals'
 # `1 destination`, singular, on the only prose left explaining five em dashes. The other half of
 # this same sentence has always agreed with its count.
-check_dataset check_not "airport OQZ: the foot agrees with its own count on the plural" \
+check_dataset check_not "airport LNI: the foot agrees with its own count on the plural" \
   "$BODY" '1 destinations'
 
 # THE OTHER ABSENCE, and the branch this round's regression actually came from. 05A is
 # fact-present but filed NOTHING in the trailing 12, so its sums are unknowable for a reason
-# quarantine had no part in -- 290 airports are in that state against 2 wholly quarantined (JZM,
-# OQZ). Every defect this page's fixes chased was a consumer keying on "the sum is null" and
+# quarantine had no part in -- 302 airports are in that state against 1 wholly quarantined (LNI).
+# Every defect this page's fixes chased was a consumer keying on "the sum is null" and
 # answering the wrong one of the two: the card said `Quarantined 0`, the foot claimed rows were
 # "excluded from these totals" that never existed, and the legend named quarantine as the cause.
 # Unit and page tests covered it; nothing served did, on a page whose whole class of bug this file
@@ -1748,11 +1786,13 @@ check_dataset check_not "airport 05A: claims no exclusion that never happened" "
 check_dataset check_not "airport 05A: and does not blame quarantine" "$BODY" 'quarantined row'
 
 # The negative, on a page with real traffic: SEA must NOT have acquired em-dash measure cells.
-# Paired with SEA's own 53,343,024 check above so it cannot pass against an empty body.
+# Dataset-pinned: the table is one row per carrier, so a single operator whose only SEA filing is
+# quarantined puts exactly this row on a correct page.
+# Paired with SEA's own 53,453,605 check above so it cannot pass against an empty body.
 BODY=$(curl -s --max-time 30 "${BASE}/airport/SEA")
 check     "airport SEA: a healthy page states figures, not absence" "$BODY" \
   '<td class="num">'
-check_not "airport SEA: no measure row is wholly unknowable" "$BODY" \
+check_dataset check_not "airport SEA: no measure row is wholly unknowable" "$BODY" \
   '<td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>'
 
 # 10e. #121 -- the SAME NULL, on the three pages /airport is not: the stat strip and the card on
@@ -1776,8 +1816,8 @@ check_not "airport SEA: no measure row is wholly unknowable" "$BODY" \
 # § A wholly-quarantined group sums to NULL carries the query and the current measurement.
 
 # AET-AIN (Allakaket-Wainwright): ONE filing in the whole trailing 12 -- 8V, 2026-03, seats 0
-# against 1 PERFORMED departure, quarantined `zero_seats`. One of the 12 reachable route pages;
-# the row leaves the trailing 12 at asOf 2027-03.
+# against 1 PERFORMED departure, quarantined `zero_seats`. One of 15 such route pages; the row
+# leaves the trailing 12 at asOf 2027-03.
 BODY=$(curl -s --max-time 30 "${BASE}/route/AET-AIN")
 check_dataset check "route AET-AIN: the five measures are absence, in order" "$BODY" \
   '<div class="v">—</div></div><div class="stat"><div class="k">Passengers</div><div class="v">—</div>'
@@ -1811,9 +1851,28 @@ check_dataset check_not "route AET-AIN: ...and claims no exclusion that could no
 check_dataset check_not "route AET-AIN: the foot agrees with its own count on the plural" \
   "$BODY" '1 rows, each having failed'
 
-# THE OTHER ABSENCE. ATL-CAK filed 67 months and nothing since 2022-06; 12,201 route pairs are in
-# that state, against the 12 above. Quarantine had no part in it, and a surface keying on "the sum
-# is null" alone answers the wrong one of the two -- on the 12,201 rather than the 12.
+# THE COUNTS ARE DERIVED FROM THE ROWS, NOT EQUAL TO THEM, and it takes a subject with more rows
+# than carriers to say so: on AET-AIN both are 1, so "the carrier count is a count of those rows"
+# would be numerically indistinguishable from the truth. DCK-HUS (Dahl Creek-Hughes) is one carrier
+# over TWO quarantined rows (8V, 2026-07 and 2026-09) and renders "Carriers 1 · Quarantined 2".
+# The older row leaves the trailing 12 at asOf 2027-07.
+BODY=$(curl -s --max-time 30 "${BASE}/route/DCK-HUS")
+check_dataset check "route DCK-HUS: the strip counts both quarantined rows" "$BODY" \
+  '<div class="k">Quarantined</div><div class="v">2</div>'
+check_dataset check "route DCK-HUS: ...beside the one carrier that filed them" "$BODY" \
+  '<div class="k">Carriers</div><div class="v">1</div>'
+check_dataset check_not "route DCK-HUS: no measure in the strip is a fabricated zero" "$BODY" \
+  '<div class="v">0</div>'
+check_dataset check "route DCK-HUS: the foot counts the rows, in the plural" "$BODY" \
+  'in this window is quarantined — 2 rows, each having failed an invariant'
+check_dataset check "route DCK-HUS: ...and its counts are derived, not equal" "$BODY" \
+  'The carrier count is counted from those rows, not net of them.'
+check_dataset check_not "route DCK-HUS: the foot does not equate the two counts" "$BODY" \
+  'is a count of those rows'
+
+# THE OTHER ABSENCE. ATL-CAK filed 67 months and nothing since 2022-06; 12,489 route pairs are in
+# that state, against the 15 above. Quarantine had no part in it, and a surface keying on "the sum
+# is null" alone answers the wrong one of the two -- on the 12,489 rather than the 15.
 BODY=$(curl -s --max-time 30 "${BASE}/route/ATL-CAK")
 check_dataset check "route ATL-CAK: an unfiled window is unknowable, not zero traffic" "$BODY" \
   '<div class="k">Seats</div><div class="v">—</div>'
@@ -1827,42 +1886,33 @@ check_dataset check_not "route ATL-CAK: and does not blame quarantine" "$BODY" '
 # quarantine sentence and this one share a paragraph.
 check     "route ATL-CAK: still labels the derived measures as computed" "$BODY" 'never averaged'
 
-# /aircraft, the grain issue #121 never measured: BTS 201 has no un-quarantined filing in the
-# window either (F4, 2025-08, 5 performed departures against 0 seats), and neither has 489, so the
-# footprint is 14 reachable pages -- the 12 route pairs plus those two types -- not the route pages
-# alone.
+# /aircraft and /carrier reach only THE OTHER ABSENCE here: no aircraft type's and no carrier's
+# every trailing-12 filing is quarantined on this warehouse. The wholly-quarantined rendering on
+# /aircraft is pinned window-independently by the constructed rows in
+# `app/src/app/aircraft/[name]/page.test.tsx` and its `opengraph-image.test.tsx`.
 #
-# WHAT IS SERVED-ONLY HERE IS THAT A REAL PAGE REACHES THE RULE, not the rule itself: the
-# rendering is pinned window-independently by the constructed rows in
-# `app/src/app/aircraft/[name]/page.test.tsx` and its `opengraph-image.test.tsx`, which no
-# refresh can walk out of the window. These needles are the live half, and the live half
-# expires -- both types' only rows are 2025-08, so at asOf 2026-08 they leave the trailing 12
-# and these pages become the empty-window state, so triage the WINDOW first and re-derive the
-# subject rather than relaxing an assertion.
+# TRISLNDR (BTS 201) is the sharpest subject for the absence itself: its only two filings (F4,
+# 2025-08) are BOTH quarantined and both older than the trailing 12, so the page must say nothing
+# was filed in the window while its full-window chart says everything filed was quarantined. A
+# surface that read the second fact into the first would blame quarantine for an empty table.
 BODY=$(curl -s --max-time 30 "${BASE}/aircraft/TRISLNDR")
-check_dataset check "aircraft TRISLNDR: seats is absence, not a fabricated zero" "$BODY" \
+check_dataset check "aircraft TRISLNDR: an unfiled window is unknowable, not zero traffic" "$BODY" \
   '<div class="k">Seats</div><div class="v">—</div>'
 check_dataset check "aircraft TRISLNDR: departures is absence too" "$BODY" \
   '<div class="k">Departures</div><div class="v">—</div>'
-check_dataset check "aircraft TRISLNDR: the strip still counts the quarantined rows" "$BODY" \
-  '<div class="k">Quarantined</div><div class="v">2</div>'
-check_dataset check_not "aircraft TRISLNDR: no measure in the strip is a fabricated zero" "$BODY" \
-  '<div class="v">0</div>'
-check_dataset check "aircraft TRISLNDR: the foot explains the dashes" "$BODY" \
-  'Every filing on the TRISLNDR in this window is quarantined'
-# The same tail, on the grain that DISPROVED the original wording: this page renders
-# "Carriers 1 · Quarantined 2", so "the carrier count is a count of those rows" was 1 = 2.
-# /airport never surfaced it -- JZM and OQZ are each 1 row, 1 carrier, 1 destination, and so
-# are all twelve route pages, which makes the false sentence numerically indistinguishable there.
-check_dataset check "aircraft TRISLNDR: ...and its counts are derived, not equal" "$BODY" \
-  'The carrier count is counted from those rows, not net of them.'
-check_dataset check_not "aircraft TRISLNDR: the foot does not equate the two counts" "$BODY" \
-  'is a count of those rows'
+check_dataset check "aircraft TRISLNDR: the counts are still stated" "$BODY" \
+  '<div class="k">Quarantined</div><div class="v">0</div>'
+# `<!-- -->` is React's separator before the interpolated name. The flight payload spells the same
+# sentence as a JSON array without it, so this needle matches the rendered markup only.
+check_dataset check "aircraft TRISLNDR: names which absence it is" "$BODY" 'No filings for <!-- -->'
+check_dataset check "aircraft TRISLNDR: ...while the chart names the other one" "$BODY" \
+  '1 month of filings in this window, wholly quarantined'
+check_dataset check_not "aircraft TRISLNDR: the foot does not blame quarantine" "$BODY" \
+  'is quarantined'
 check_dataset check_not "aircraft TRISLNDR: ...and claims no exclusion" "$BODY" \
   'excluded from these totals'
 
-# /carrier can reach only the OTHER absence: no carrier's every trailing-12 filing is quarantined
-# on this warehouse. VX has been dormant since 2018-03, and so are 45 of the 114 carrier pages.
+# VX has been dormant since 2018-03; 46 of the 114 carrier pages filed nothing in the window.
 BODY=$(curl -s --max-time 30 "${BASE}/carrier/VX")
 check_dataset check "carrier VX: an unfiled window is unknowable, not zero traffic" "$BODY" \
   '<div class="k">Seats</div><div class="v">—</div>'
@@ -1873,11 +1923,11 @@ check_dataset check_not "carrier VX: claims no exclusion that never happened" "$
 check_dataset check_not "carrier VX: and does not blame quarantine" "$BODY" 'is quarantined'
 
 # QUARANTINE BESIDE REAL TRAFFIC, which is what makes the clause's second operand undeletable.
-# Wright Air Service filed 115 quarantined rows in this window AND stateable traffic on 3 aircraft
+# Wright Air Service filed 123 quarantined rows in this window AND stateable traffic on 4 aircraft
 # types. Its figures are honest and its foot must claim the ordinary exclusion.
 BODY=$(curl -s --max-time 30 "${BASE}/carrier/8V")
 check_dataset check "carrier 8V: quarantined rows beside real traffic keep the ordinary clause" \
-  "$BODY" '115 quarantined rows excluded from these totals'
+  "$BODY" '123 quarantined rows excluded from these totals'
 check_dataset check_not "carrier 8V: ...and are not reported as a wholly-quarantined page" "$BODY" \
   'is quarantined —'
 
@@ -1937,8 +1987,8 @@ BODY=$(curl -s --max-time 30 "${BASE}/route/HNL-OGG")
 check_dataset check "route HNL-OGG: discloses the months its stack understates" "$BODY" \
   '11 months understated'
 # The note names the MARK, not just a total. A stacked area's y is cumulative, so an unstateable
-# cell inside a DRAWN month cannot be holed -- it is painted at zero height, and 249 of the 420
-# such cells belong to a top-five MEMBER band across 87 pairs. A reader watching the ATR-72 band
+# cell inside a DRAWN month cannot be holed -- it is painted at zero height, and 246 of the 426
+# such cells belong to a top-five MEMBER band, across 83 pairs. A reader watching the ATR-72 band
 # flatten on 2020-07 can only recover that from this sentence, so it has to describe the mark.
 check_dataset check "route HNL-OGG: ...and says what the mark actually is" "$BODY" \
   'a quarantined filing is drawn at zero height there, so its band flattens'
@@ -1979,8 +2029,8 @@ check_dataset check_not "route BGR-DAB: announces no band it never drew" "$BODY"
 # quarantined. Before the domain was pinned this page said `chart: 2017-05 → 2024-08` over an
 # axis whose last tick was 2021 -- and the 2021 came from the COVID rect stretching the frame,
 # the very thing that rect's clamp exists to prevent. 38 of its 85 claimed gap months, and the
-# quarantined month itself, were three years off the right edge. 43 of 16,694 drawn route pairs
-# diverged this way. docs/design/system.md states the invariant verbatim.
+# quarantined month itself, were three years off the right edge. 40 of the 16,593 route
+# pairs whose chart draws have a filed range wider than their drawable one. docs/design/system.md states the invariant verbatim.
 BODY=$(curl -s --max-time 30 "${BASE}/route/LIT-MOB")
 check_dataset check "route LIT-MOB: the window line names the filed range" "$BODY" \
   'chart: 2017-05 → 2024-08'
@@ -1994,11 +2044,14 @@ check_dataset check "route LIT-MOB: the quarantined month it names is on the axi
   '1 month filed but wholly quarantined'
 
 # The negative, on a route with nothing quarantined anywhere in its window. Without it every
-# check_not above could pass against a chart that had stopped printing its key.
+# check_not above could pass against a chart that had stopped printing its key. The two absences
+# are dataset-pinned: the chart covers the full window, so ONE quarantined filing on the pair, by
+# any carrier in any month, makes "1 month understated" the correct sentence here.
 BODY=$(curl -s --max-time 30 "${BASE}/route/JFK-LAX")
 check     "route JFK-LAX: the chart key is still rendered" "$BODY" 'seats per departure'
-check_not "route JFK-LAX: a clean chart claims no quarantined months" "$BODY" 'wholly quarantined'
-check_not "route JFK-LAX: ...and none understated"                    "$BODY" 'months understated'
+check_dataset check_not "route JFK-LAX: a clean chart claims no quarantined months" "$BODY" 'wholly quarantined'
+# `understated`, not `months understated`: one such month is spelled in the singular.
+check_dataset check_not "route JFK-LAX: ...and none understated" "$BODY" ' understated'
 
 # 11. /carrier/<code> -- the page has to say what it is counting.
 BODY=$(curl -s --max-time 30 "${BASE}/carrier/DL")
@@ -2016,14 +2069,14 @@ check     "carrier: states codes are current identity" "$BODY" 'current identity
 check     "carrier: renders a real aircraft short name" "$BODY" '>B737-9ER<'
 check_not "carrier: renders no bare aircraft code"      "$BODY" '>888<'
 # M5 "connect the graph": the fleet table's aircraft-type cells link out too (measured: DL
-# flies 13,659,084 trailing-12 seats on B737-8, so this href is really on the page, not a
+# flies 13,610,416 trailing-12 seats on B737-8, so this href is really on the page, not a
 # fixture invented for the check).
 check     "carrier: links an aircraft cell to /aircraft/B737-8" "$BODY" 'href="/aircraft/B737-8"'
 check     "carrier: the chart SVG is in the served HTML" "$BODY" '<svg role="img"'
 check     "carrier: ramp tokens reach the area fills (lightest)" "$BODY" '<path fill="var(--g0)" d='
 check     "carrier: ramp tokens reach the area fills (darkest)"  "$BODY" '<path fill="var(--g5)" d='
 check     "carrier: renders the seats-by-month heatmap" "$BODY" 'aria-label="Seats by month, '
-check_dataset check "carrier: the page states the chart's own window" "$BODY" 'chart: the full window · 2015-01 → 2026-06'
+check_dataset check "carrier: the page states the chart's own window" "$BODY" 'chart: the full window · 2015-01 → 2026-09'
 # Final whole-branch review, M11 (third of four canonical checks -- see /route's own comment).
 check     "carrier: carries a self-referential canonical link (Task 2)" "$BODY" \
   '<link rel="canonical" href="http://localhost:3000/carrier/DL"'
@@ -2036,16 +2089,16 @@ check     "carrier: carries a self-referential canonical link (Task 2)" "$BODY" 
 # still passes (grainNote's comment on carrier/[code]/page.tsx carries the same rule).
 check     "carrier: the diff map renders its panels" "$BODY" 'data-testid="diff-panel-label"'
 # The `title` fix, live. Added and downgauged SHARE the trailing window, so without a per-panel
-# title BOTH of these are the string `aria-label="Route map, 2025-07 → 2026-06.` -- byte-
+# title BOTH of these are the string `aria-label="Route map, 2025-10 → 2026-09.` -- byte-
 # identical, and position is the only thing left telling them apart. Two needles, because that
 # is the pair that collided.
 check     "carrier: the added panel names itself and its carrier"      "$BODY" 'aria-label="DL added.'
 check     "carrier: the downgauged panel does too, distinctly"         "$BODY" 'aria-label="DL downgauged.'
 check     "carrier: the dropped panel names itself and its carrier"    "$BODY" 'aria-label="DL dropped.'
 # The two honesty claims that exist nowhere else in the product, because no other surface knows
-# this map is a diff. map_carrier_diff.sql: 3,770 of 6,260 dropped carrier-routes had another
-# carrier flying the pair inside the trailing window; 4,549 of 8,129 added ones had filed that
-# pair before the prior window.
+# this map is a diff. Over map_carrier_diff.sql's own population, most dropped carrier-routes
+# (3,909 of 6,732) had another carrier filing the pair inside the trailing window, and most added
+# ones (4,560 of 8,115) had filed that pair before the prior window.
 check     "carrier: the diff map discloses the per-carrier grain" "$BODY" 'another carrier may still be flying it'
 check     "carrier: the diff map says added is re-entry"          "$BODY" 're-entry, not first appearance'
 check_not "carrier: the diff map claims nothing about the industry" "$BODY" 'nobody flew'
@@ -2078,11 +2131,17 @@ BODY=$(curl -s --max-time 30 "${BASE}/carrier/DL?type=B737-8")
 check     "carrier?type: the map SVG is in the served HTML"      "$BODY" 'data-testid="network-map"'
 check     "carrier?type: the picker marks the showing type"      "$BODY" '<a href="/carrier/DL?type=B737-8" aria-current="page">'
 check     "carrier?type: offers the way back to the unfiltered page" "$BODY" '<a href="/carrier/DL">Clear the filter</a>'
-check     "carrier?type: the map's disclosures render as HTML too"   "$BODY" 'data-testid="map-notes"'
+# THE REGION, not the page: the diff map below emits a `map-notes` and a cap sentence PER PANEL, so
+# either needle against the whole body can be answered by a panel with the network map's own wrong
+# or missing -- DL's downgauged panel reads "400 of 526" here. The picker mounts directly under the
+# map, so it bounds the region. Both needles are dataset-pinned: the notes are omitted when there is
+# nothing to disclose, i.e. once DL files 400 or fewer pairs on the type.
+NETMAP=$(between "$BODY" 'data-testid="network-map"' 'data-testid="map-picker"')
+check_dataset check "carrier?type: the map's disclosures render as HTML too" "$NETMAP" 'data-testid="map-notes"'
 # The cap sentence, which is the disclosure a reader needs and the one A13 warns is easy to
 # assert vacuously: `not.toContain("not drawn")` cannot die, because "not drawn" belongs to the
 # QUARANTINE sentence. This is the real cap wording, with both counts.
-check_dataset check "carrier?type: states the cap it drew under" "$BODY" '400 of 526 routes drawn.'
+check_dataset check "carrier?type: states the cap it drew under" "$NETMAP" '<p>400 of 562 routes drawn.</p>'
 HDRS=$(curl -s -o /dev/null -D - --max-time 30 "${BASE}/carrier/DL?type=B737-8")
 check     "carrier?type: a resolved filter stays cacheable"      "$HDRS" "$HTML_CACHE_EXPECTED"
 
@@ -2107,21 +2166,27 @@ check     "carrier?type: an unknown filter is never cached"      "$HDRS" 'no-sto
 # filter is `ok` and the map is null. Without this sentence the heading sits over a silent gap.
 BODY=$(curl -s --max-time 30 "${BASE}/carrier/VX?type=B737-8")
 check_not "carrier?type: a carrier with no such filings draws no map" "$BODY" 'data-testid="network-map"'
-check_dataset check "carrier?type: ...and says so, naming the window" "$BODY" 'VX filed no B737-8 routes in 2025-07 → 2026-06.'
+check_dataset check "carrier?type: ...and says so, naming the window" "$BODY" 'VX filed no B737-8 routes in 2025-10 → 2026-09.'
+
+# #110: the withheld count. 22 of 8V's (Wright Air Service) route pairs had the window that decides
+# their category wholly quarantined, so no panel can hold them -- beside three panels it does draw.
+# Nine carriers carry a non-zero count here and every one of them draws a panel, so NO LIVE PAGE
+# reaches the state where a section gated on `panels.length` drops the count silently. That gate is
+# pinned by the constructed empty diff in `app/src/components/DiffMap.test.tsx`.
+#
+# Dataset-pinned as a block, the reason included: the count is measured, and a carrier with no
+# unassignable pair correctly prints none of this. A live "draws no panel" check is the shape to
+# refuse outright -- it is false the month one drawable arc lands.
+BODY=$(curl -s --max-time 30 "${BASE}/carrier/8V")
+check_dataset check "carrier: 8V states what was withheld beside the panels it draws" "$BODY" \
+  '22 of 8V’s route pairs are on no panel above'
+check_dataset check "carrier: ...with the reason THIS exclusion has" "$BODY" \
+  'window that decides the category was wholly quarantined'
 
 # The other branch of the window line, and the negative half of the pair. VX (Virgin America)
 # stopped filing in 2018-03; the chart is fetched over the full window and can only draw to
-# there, so naming the REQUESTED window would put "the full window · … → 2026-06" over a chart
+# there, so naming the REQUESTED window would put "the full window · … → 2026-09" over a chart
 # that ends in 2018 -- M4c's bug, one page over. Both caveats render here too, with no table.
-# #110: F4 (Air Flamenco, 21615) is the ONE carrier of 114 whose diff has a non-zero
-# carrier-wide quarantine count and ZERO drawable arcs. A section gated on `panels.length` drops
-# that count silently -- the "no trace that anything was there" the field exists to prevent --
-# and no other carrier page can catch it. Dataset-pinned: the 3 is a measured count.
-BODY=$(curl -s --max-time 30 "${BASE}/carrier/F4")
-check_not "carrier: F4 draws no diff panel"                    "$BODY" 'data-testid="diff-panel-label"'
-check_dataset check "carrier: F4 still states what was withheld" "$BODY" '3 of F4’s route pairs are on no panel above'
-check     "carrier: ...with the reason THIS exclusion has"     "$BODY" 'window that decides the category was wholly quarantined'
-
 BODY=$(curl -s --max-time 30 "${BASE}/carrier/VX")
 check     "carrier: a carrier that stopped filing names ITS range" "$BODY" 'chart: 2015-01 → 2018-03'
 check_not "carrier: ...and does not claim the full window there"   "$BODY" 'chart: the full window'
@@ -2144,8 +2209,8 @@ check     "carrier: 308 keeps the project Cache-Control" "$HDRS" "$HTML_CACHE_EX
 BODY=$(curl -s --max-time 15 "${BASE}/carrier/dl")
 check_not "carrier: the 308 is not rewritten into the 404 body" "$BODY" '<h1>Carrier not found</h1>'
 
-# ZZ is in dim_carrier not at all -- the MINORITY carrier 404 (114 of dim_carrier's 1,657
-# distinct codes are fact-present; the other 1,543 land in PA's bucket below). PA (Pan American)
+# ZZ is in dim_carrier not at all -- the MINORITY carrier 404 (114 of dim_carrier's 1,660
+# distinct codes are fact-present; the other 1,546 land in PA's bucket below). PA (Pan American)
 # is in dim_carrier three times over and has filed zero T-100 Segment rows.
 #
 # M5 Task 6 split resolveCarrier's 404 the way /route's and /airport's already were: "no such
@@ -2167,7 +2232,7 @@ check     "carrier 404: ZZ is unrecognized, not merely unfiled" "$BODY" 'unknown
 check_not "carrier 404: ZZ is not reported as recognized"       "$BODY" "recognized by BTS"
 check_rendered_404 "carrier" "$BODY" 'Carrier not found'
 
-# PA -- the measured falsifiable pair's other half, and the COMMON carrier 404 (1,543 of 1,657
+# PA -- the measured falsifiable pair's other half, and the COMMON carrier 404 (1,546 of 1,660
 # codes land here). All THREE holders named, not just the first: 20384 and 20386 really are Pan
 # American World Airways, and 20389 is Florida Coastal Airlines, an unrelated carrier that
 # happens to share the code -- naming only the first would be the exact AUS/CE-180 silent-pick
@@ -2278,13 +2343,11 @@ check     "carrier?type: the 308 keeps the project Cache-Control"    "$HDRS" "$H
 # self-defect class this file keeps producing. Do not "escape" this dash; it is one
 # character on purpose.
 #
-# 2O, dataset-pinned and RE-DERIVED under the monthly floor (#134): 25 Top routes, 20 below floor
-# and 5 scored, so both needles below have something to match. Its sparse rows no longer
-# interleave -- the below-floor block is rows 6..25 -- which is why the /carrier UNIT fixture for
-# the interleaving property moved to M5; these two needles never depended on it. What 2O pins
-# here instead is the boundary in the served bytes: row 5 runs 385 departures across all twelve
-# months (32.1 a month, scored) and row 6 runs 358 across twelve (29.8, below floor).
-# Twenty-seven departures apart over a year, opposite sides of the floor.
+# 2O, dataset-pinned under the monthly floor (#134): 25 Top routes, 6 scored and 19 below floor,
+# so both needles below have something to match. The sparse rows do not interleave -- they are
+# rows 7..25 -- which is why the /carrier UNIT fixture for the interleaving property is another
+# carrier; these two needles do not depend on it. Row 6 runs 372 departures across twelve months
+# (31.0 a month, scored) and row 7 runs 71 across twelve (5.9, below floor).
 BODY=$(curl -s --max-time 30 "${BASE}/carrier/2O")
 check_dataset check_re "carrier/2O: a below-floor row's rank cell is the em dash" \
   "$BODY" '<td[^>]*rank[^>]*>—</td>'
@@ -2295,6 +2358,10 @@ check_dataset check_re "carrier/2O: ...while the scored block still numbers from
 
 # The correction landed in the user-facing copy, not only in system.md: `—` means two different
 # things in two different columns, and the rank column has no visible header to tell them apart.
+#
+# On DL, not on 2O: the sentence is the rail's and needs only a ranked table, which a small
+# commuter can stop having the year it stops filing.
+BODY=$(curl -s --max-time 30 "${BASE}/carrier/DL")
 check     "carrier: the legend rail says what a rank dash means" \
   "$BODY" 'in the rank column: below the floor, so not ranked'
 # ...and it is OPT-IN, so a page with no rank column does not explain one. This is the half that
@@ -2335,22 +2402,23 @@ check     "aircraft: sets the project Cache-Control" "$HDRS" "$HTML_CACHE_EXPECT
 # so `/aircraft/A320-1/2` is TWO path segments and can never match this route. `A320-1-2` must
 # resolve to the name `A320-1/2` and render it.
 #
-# This was A321-LR until the 20260807 refresh renamed BTS type 699 to 'A321nXLR' -- a name with
-# no separator, which cannot exercise this route at all. A320-1/2 (code 694) also carries TWO
-# slug separators where A321/LR had one, so the served-build check now covers the 3^2 expansion.
+# A320-1/2 (code 694) carries TWO slug separators, so this covers the 3^2 expansion. Every check
+# that needs the NAME is dataset-pinned, because BTS renames types in place and the separator is
+# what it edits away: type 699 went from 'A321/LR' to 'A321nXLR' in one refresh, which would 404
+# each URL here on a build whose slug code is correct.
 BODY=$(curl -s --max-time 30 "${BASE}/aircraft/A320-1-2")
-check     "aircraft: a slugged name resolves and renders unslugged" "$BODY" '>A320-1/2<'
+check_dataset check "aircraft: a slugged name resolves and renders unslugged" "$BODY" '>A320-1/2<'
 HDRS=$(curl -s -o /dev/null -D - --max-time 30 "${BASE}/aircraft/A320-1-2")
-check     "aircraft: sets the project Cache-Control on a slugged name" "$HDRS" "$HTML_CACHE_EXPECTED"
+check_dataset check "aircraft: sets the project Cache-Control on a slugged name" "$HDRS" "$HTML_CACHE_EXPECTED"
 
 CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "${BASE}/aircraft/a320-1-2")
 HDRS=$(curl -s -o /dev/null -D - --max-time 15 "${BASE}/aircraft/a320-1-2")
 LOC=$(printf '%s' "$HDRS" | grep -i '^location:' | tr -d '\r')
-check     "aircraft: lower-case slug redirects"  "$CODE" '308'
+check_dataset check "aircraft: lower-case slug redirects"  "$CODE" '308'
 # To the SLUG, never to `/aircraft/A320-1/2`, which is unroutable.
-check     "aircraft: redirect targets the canonical slug" "$LOC" '/aircraft/A320-1-2'
-check_not "aircraft: redirect does not target the unroutable raw name" "$LOC" '/aircraft/A320-1/2'
-check     "aircraft: 308 keeps the project Cache-Control" "$HDRS" "$HTML_CACHE_EXPECTED"
+check_dataset check "aircraft: redirect targets the canonical slug" "$LOC" '/aircraft/A320-1-2'
+check_dataset check_not "aircraft: redirect does not target the unroutable raw name" "$LOC" '/aircraft/A320-1/2'
+check_dataset check "aircraft: 308 keeps the project Cache-Control" "$HDRS" "$HTML_CACHE_EXPECTED"
 
 CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "${BASE}/aircraft/NOPE-1")
 HDRS=$(curl -s -o /dev/null -D - --max-time 15 "${BASE}/aircraft/NOPE-1")
@@ -2477,8 +2545,8 @@ check_not "aircraft: ...never the raw AIRLINE_ID"            "$BODY" 'carrier=19
 # Nothing to clear on the page a reader arrives at first.
 check_not "aircraft: unfiltered offers no clear-filter link" "$BODY" '>Clear the filter</a>'
 
-# WN files more B737-8 pairs than the 400-arc cap (1,319 measured over the trailing 12 to
-# 2026-06), so this view states the cap. The count is a PATTERN: a BTS refresh moves it.
+# WN files more B737-8 pairs than the 400-arc cap (1,329 measured over the trailing 12 to
+# 2026-09), so this view states the cap. The count is a PATTERN: a BTS refresh moves it.
 BODY=$(curl -s --max-time 30 "${BASE}/aircraft/B737-8?carrier=WN")
 check     "aircraft?carrier=WN: draws the map"               "$BODY" 'data-testid="segment-map"'
 check     "aircraft?carrier=WN: the map SVG is in the served HTML" "$BODY" 'aria-label="Route map, '
@@ -2488,12 +2556,13 @@ check     "aircraft?carrier=WN: offers the way back"         "$BODY" '<a href="/
 # The arc encodings reach the rail, which is the only thing on the page that explains them.
 check     "aircraft?carrier=WN: the rail explains the arcs"  "$BODY" 'Arc rendering'
 
-# AS files 328 pairs on the same type -- UNDER the cap, and with no quarantined or same-airport
-# group either, so this view states NOTHING. A cap note rendered unconditionally reads "328 of
-# 328 routes drawn." here and looks entirely plausible, which is why the pair is on one page.
+# AS files 331 pairs on the same type -- UNDER the cap, and with no quarantined or same-airport
+# group either, so this view states NOTHING. The absence is dataset-pinned: 70 more pairs and the
+# cap sentence is correct here. A cap note rendered unconditionally reads "331 of
+# 331 routes drawn." here and looks entirely plausible, which is why the pair is on one page.
 BODY=$(curl -s --max-time 30 "${BASE}/aircraft/B737-8?carrier=AS")
 check     "aircraft?carrier=AS: draws the map"               "$BODY" 'data-testid="segment-map"'
-check_not "aircraft?carrier=AS: states no cap it did not hit" "$BODY" 'routes drawn.'
+check_dataset check_not "aircraft?carrier=AS: states no cap it did not hit" "$BODY" 'routes drawn.'
 
 # THE ONE CHECK NO UNIT TEST CAN MAKE, and the reason this block exists. `%57%4E` percent-decodes
 # to `WN`. `proxy.ts` admits `?carrier=` on the RAW bytes and refuses this spelling (12b's
@@ -2533,7 +2602,7 @@ check "cross-link: /carrier/DL links an aircraft cell to /aircraft/B737-8" "$BOD
 
 # The milestone's sharpest trap (docs/design/system.md § The data table): /explore's route cell
 # displays the two codes in AIRPORT-ID order but must LINK to the code-alphabetical canonical
-# /route/ URL, and the two orderings disagree for 215 of 22,635 pairs. IFP/IAH is the fixture
+# /route/ URL, and the two orderings disagree for 216 of 22,947 pairs. IFP/IAH is the fixture
 # explore/page.test.tsx and DataTable.test.tsx already use for exactly this reason -- a
 # JFK-LAX-shaped fixture cannot catch this class of bug, because JFK-LAX's two orderings agree.
 BODY=$(curl -s --max-time 15 "${BASE}/explore?v=1&k=route&d=route&m=seats&t=2015-01:2016-12&f=route:10590-12266&s=-seats&n=5&g=op")
@@ -2811,13 +2880,7 @@ check "watch/gauge: renders"          "$BODY" '<h1>Gauge Watch</h1>'
 check "watch/gauge: DATA AS OF is present" "$BODY" 'DATA AS OF'
 HDRS=$(curl -s -o /dev/null -D - --max-time 15 "${BASE}/watch/gauge")
 check "watch/gauge: sets the project Cache-Control" "$HDRS" "$HTML_CACHE_EXPECTED"
-# M4a's rule, per page: a resolved carrier renders its code, never the bare AIRLINE_ID. AS
-# (19930) leads Upgauging, DL (19790) leads Downgauging -- both checked, since a page that
-# resolved neither carrier would still pass a check written against only one.
-check     "watch/gauge: renders a carrier code (AS)"   "$BODY" '>AS<'
-check     "watch/gauge: renders a carrier code (DL)"   "$BODY" '>DL<'
-check_not "watch/gauge: renders no bare AIRLINE_ID (AS)" "$BODY" '>19930<'
-check_not "watch/gauge: renders no bare AIRLINE_ID (DL)" "$BODY" '>19790<'
+check_carriers_resolved "watch/gauge" "$BODY"
 
 # The rank column, DataTable's own `rank` prop (`<td class="rank" data-testid="rank-cell">`).
 # An index-based mutant (`i` instead of `i + 1`) renders a full, plausible table, so absence
@@ -2840,29 +2903,24 @@ check_not_re "watch/gauge: rank is not 0-based" "$BODY" '<td[^>]*rank[^>]*>0</td
 # RANK IS DELIBERATELY NOT PINNED TO A FIXTURE HERE, and that is a measurement rather than a
 # preference. Replaying mart_route_health's own window over the 24 monthly rebuilds to 2026-05,
 # the rank-1 carrier-route changed in 4 of 23 steps upgauging and 7 of 23 downgauging, so a rank
-# pin on both tables survives a BTS refresh only ~58% of the time -- and the 2026-06 rebuild moved
-# both: AS LAX-OGG, the upgauge leader through 2026-05, is 3rd (+68.34, behind AS HNL-LAX and AA
-# CLE-LAX), and AA OMA-PHL displaced HA HNL-PDX at the top of the downgauge table. The ordering is
-# asserted directly instead, by `check_gauge_sorted` below, which names no route.
+# pin on both tables survives a BTS refresh only ~58% of the time. AS LAX-OGG is currently 2nd
+# (+69.35, behind AA CLE-LAX at +70.00). The ordering is asserted directly instead, by
+# `check_gauge_sorted` below, which names no route.
 #
-# FIVE carriers fly that airport pair and UA is downgauging it at -1.60, so the `check_not`
-# below passes on MARGIN, not because the pair is one-sided: UA LAX-OGG ranks 1,114th by
-# descending downgauge against a 25-row cutoff of -30.53. That is a real but weaker guarantee
-# than the pair below it, and it is stated rather than implied -- an earlier revision of this
-# comment claimed no carrier downgauges LAX-OGG, which is false.
+# FIVE carriers fly that airport pair and two of them are downgauging it, UA at -0.07 and AA at
+# -0.02, so the `check_not` below passes on MARGIN, not because the pair is one-sided: the 25-row
+# cutoff is -28.36. That is a real but weaker guarantee than the pair below it, and it is stated
+# rather than implied.
 #
-# THE DOWNGAUGE NEEDLE MUST BE A ONE-CARRIER PAIR, and the reason is this repo's own grain rule.
-# HA HNL-PDX downgauges at -51.75 (4th), but AS flies the SAME airport pair upgauging at +44.62
-# and sits 7th in the other table -- the mart's grain is a carrier-route PAIR, so "HNL-PDX" names
-# two rows in two different tables and a route-only `check_not` against the upgauge table fails
-# on a page that is entirely correct. Measured: it did, which is how this was found. The needle
-# is therefore B6 DAB-JFK, -53.20, rank 2 -- the largest downgauge whose airport pair carries
-# exactly ONE carrier in the mart (the leader, AA OMA-PHL at -64.23, shares its pair with OH), so
-# its absence from the upgauge table is a real statement about which table rendered. (It was DL
-# BOS-CVG before #148, which the rate floor no longer admits to the mart at all.) Presence in
-# $BODY alone would be satisfied by a page that put both routes in
-# ONE table, or the wrong one -- these mean something only checked against the CORRECT table and
-# refuted against its sibling, which is why they're split with `between()` first.
+# THE DOWNGAUGE NEEDLE MUST BE A ONE-CARRIER PAIR, and the reason is this repo's own grain rule:
+# the mart's grain is a carrier-route PAIR, so a route code can name two rows in two different
+# tables, and a route-only `check_not` against the upgauge table then fails on a page that is
+# entirely correct. The needle is therefore UA DEN-KOA, -54.42, rank 2 -- the largest downgauge
+# whose airport pair carries exactly ONE carrier in the mart (the leader, B6 CLE-JFK at -59.48,
+# shares its pair with 9E and YX), so its absence from the upgauge table is a real statement about
+# which table rendered. Presence in $BODY alone would be satisfied by a page that put both routes
+# in ONE table, or the wrong one -- these mean something only checked against the CORRECT table
+# and refuted against its sibling, which is why they're split with `between()` first.
 #
 # The needle is a literal en dash (U+2013), not `&ndash;`: JSX decodes HTML entities at compile
 # time and React's own serializer only escapes & < > " ', so `&ndash;` written in source never
@@ -2887,8 +2945,8 @@ UP_TABLE=$(between "$BODY" '<h2>Upgauging</h2>' '<h2>Downgauging</h2>')
 DOWN_TABLE=$(between "$BODY" '<h2>Downgauging</h2>' '<aside class="legend">')
 check_dataset check     "watch/gauge: the upgauge table carries AS LAX-OGG"     "$UP_TABLE"   '>LAX–OGG</a>'
 check_dataset check_not "watch/gauge: ...which is not in the downgauge table"    "$DOWN_TABLE" 'LAX–OGG'
-check_dataset check     "watch/gauge: the downgauge table carries B6 DAB-JFK"  "$DOWN_TABLE" '>DAB–JFK</a>'
-check_dataset check_not "watch/gauge: ...which is not in the upgauge table"     "$UP_TABLE"   'DAB–JFK'
+check_dataset check     "watch/gauge: the downgauge table carries UA DEN-KOA"  "$DOWN_TABLE" '>DEN–KOA</a>'
+check_dataset check_not "watch/gauge: ...which is not in the upgauge table"     "$UP_TABLE"   'DEN–KOA'
 
 # THE ORDERING, which the four needles above do not touch: each is a substring test over a
 # 25-row body, so all four stay green under a reversed sort. `check_gauge_sorted` (top of file)
@@ -2912,8 +2970,7 @@ BODY=$(curl -s --max-time 15 "${BASE}/watch/empty-planes")
 check "watch/empty-planes: renders"       "$BODY" '<h1>Empty Planes</h1>'
 HDRS=$(curl -s -o /dev/null -D - --max-time 15 "${BASE}/watch/empty-planes")
 check "watch/empty-planes: sets the project Cache-Control" "$HDRS" "$HTML_CACHE_EXPECTED"
-check     "watch/empty-planes: renders a carrier code"     "$BODY" '>AS<'
-check_not "watch/empty-planes: renders no bare AIRLINE_ID" "$BODY" '>19930<'
+check_carriers_resolved "watch/empty-planes" "$BODY"
 # #148 replaced this preset's own `t12_departures_performed >= 360` with the mart's rate floor,
 # which applies to all four presets -- so the note is now stated on every preset and says
 # something different. Both directions in the served bytes: the rate claim present AND the flat
@@ -2923,8 +2980,8 @@ check_not "watch/empty-planes: renders no bare AIRLINE_ID" "$BODY" '>19930<'
 check     "watch/empty-planes: discloses the mart's departure floor" "$BODY" '30 performed departures per month flown'
 # THE FRAME, both halves. #148 deleted this preset's `t12_departures_performed >= 360` predicate
 # and left the frame saying "flown often" -- a trailing-12 frequency claim with nothing behind
-# it, on a leaderboard whose rank 1 flew 65 departures across 2 months and 11 of whose 25 rows
-# fall below 360. NOTHING pinned that sentence, which is exactly why it went false silently: the
+# it, on a leaderboard where 5 of the 25 rows fall below 360 departures over the trailing 12.
+# NOTHING pinned that sentence, which is exactly why it went false silently: the
 # /watch/new-routes shape CLAUDE.md records twice, a compound claim losing one clause to a
 # paraphrase no grep would catch. Both directions now, so the replacement cannot rot the same way.
 check     "watch/empty-planes: the frame states the rate the mart enforces" "$BODY" '30+ departures a month flown'
@@ -2941,25 +2998,24 @@ BODY=$(curl -s --max-time 15 "${BASE}/watch/new-routes")
 check "watch/new-routes: renders"       "$BODY" '<h1>Route Birth Tracker</h1>'
 HDRS=$(curl -s -o /dev/null -D - --max-time 15 "${BASE}/watch/new-routes")
 check "watch/new-routes: sets the project Cache-Control" "$HDRS" "$HTML_CACHE_EXPECTED"
-check     "watch/new-routes: renders a carrier code"     "$BODY" '>AS<'
-check_not "watch/new-routes: renders no bare AIRLINE_ID" "$BODY" '>19930<'
+check_carriers_resolved "watch/new-routes" "$BODY"
 # Final whole-branch review (M6), CRITICAL: this page told visitors "First appearance since
-# 2015" about rows that had filed for years. `p12_months_present = 0` is a RE-ENTRY -- 160 of
-# 281 qualifying rows (56.9%) and 22 of the 25 rendered had filed before the p12 window, worst
-# case B6 AUS-FLL at 107 distinct months back to 2015-01. Both halves, in the served bytes: the
+# 2015" about rows that had filed for years. `p12_months_present = 0` is a RE-ENTRY -- 165 of
+# 303 qualifying rows (54.5%) and 18 of the 25 rendered had filed before the p12 window, worst
+# case 9E DTW-MBS at 108 distinct months back to 2015-01. Both halves, in the served bytes: the
 # accurate claim present AND the false one gone. All-ASCII needles for the reason above; the
 # frame itself is a plain TS string literal (lib/watch.ts), not JSX, so it ships verbatim.
 check     "watch/new-routes: states re-entry, not first appearance" "$BODY" 'not necessarily a first appearance'
-check_dataset check "watch/new-routes: carries the measured count"        "$BODY" '160 of the 281'
+check_dataset check "watch/new-routes: carries the measured count"        "$BODY" '165 of the 303'
 check_not "watch/new-routes: no longer claims 'since 2015'"         "$BODY" 'since 2015'
 # The SECOND false claim on this page, found by the re-review of the wave that fixed the first:
 # mart_route_health's grain is (op_airline_id, route), so `p12_months_present = 0` says nothing
-# about the OTHER carriers on that airport pair -- 224 of 281 (79.7%) and 25 of the 25 rendered
-# had one, the #1 row (AS HNL-ITO) while HA/UA/WN filed 1,786,963 seats on it. This page has now
+# about the OTHER carriers on that airport pair -- 239 of 303 (78.9%) and 25 of the 25 rendered
+# had one, the #1 row (AS HNL-ITO) while HA/UA/WN filed 1,790,949 seats on it. This page has now
 # shipped a false claim twice, so every one of them gets a served-byte guard, both directions.
 check     "watch/new-routes: names the carrier, not the route (frame)" "$BODY" 'A route this carrier flew nothing on last year'
 check     "watch/new-routes: names the carrier, not the route (note)"  "$BODY" 'this carrier filed nothing at all on this route'
-check_dataset check "watch/new-routes: carries the unserved-route measurement" "$BODY" '224 of the 281'
+check_dataset check "watch/new-routes: carries the unserved-route measurement" "$BODY" '239 of the 303'
 check_not "watch/new-routes: never claims nobody flew it"              "$BODY" 'nobody flew'
 check_re     "watch/new-routes: rank starts at 1"    "$BODY" '<td[^>]*rank[^>]*>1</td>'
 check_not_re "watch/new-routes: rank is not 0-based" "$BODY" '<td[^>]*rank[^>]*>0</td>'
@@ -2970,8 +3026,7 @@ BODY=$(curl -s --max-time 15 "${BASE}/watch/death-watch")
 check "watch/death-watch: renders"       "$BODY" '<h1>Route Death Watch</h1>'
 HDRS=$(curl -s -o /dev/null -D - --max-time 15 "${BASE}/watch/death-watch")
 check "watch/death-watch: sets the project Cache-Control" "$HDRS" "$HTML_CACHE_EXPECTED"
-check     "watch/death-watch: renders a carrier code"     "$BODY" '>OO<'
-check_not "watch/death-watch: renders no bare AIRLINE_ID" "$BODY" '>20304<'
+check_carriers_resolved "watch/death-watch" "$BODY"
 check_re     "watch/death-watch: rank starts at 1"    "$BODY" '<td[^>]*rank[^>]*>1</td>'
 check_not_re "watch/death-watch: rank is not 0-based" "$BODY" '<td[^>]*rank[^>]*>0</td>'
 

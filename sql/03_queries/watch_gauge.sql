@@ -7,9 +7,9 @@
 -- ORDER BY. This is the one preset whose direction varies; the other three watch_*.sql files
 -- hardcode their ORDER BY because each of them only ever renders one table.
 --
--- gauge_delta IS NOT NULL excludes the 281 carrier-route pairs with no prior-window data
--- (p12_months_present = 0, measured: gauge_delta IS NULL count matches it exactly). That is a
--- SINGLE cause, not health_score's three-reason union (361 -- docs/product/features.md) --
+-- gauge_delta IS NOT NULL excludes the 303 carrier-route pairs with no prior-window data
+-- (p12_months_present = 0) and the 1 whose every prior-window filing was quarantined. Both are
+-- "no prior gauge to diff against", not health_score's three-reason union (388 -- docs/product/features.md) --
 -- gauge_delta only depends on gauge_t12/gauge_p12, and gauge_t12 is never NULL for any row
 -- that reaches mart_route_health at all (the rate floor in 200_mart_route_health.sql's
 -- `derived` CTE admits only pairs performing >= 30 departures per month flown, so
@@ -31,14 +31,14 @@ WHERE route_key_low <> route_key_high
 -- column, so rows tying on it AT THE LIMIT BOUNDARY are returned in DuckDB's merge order rather
 -- than by the query -- the same class of gap #136 closed for the pivot templates. The grain,
 -- (op_airline_id, route_key_low, route_key_high), is 200_mart_route_health.sql's own GROUP BY
--- and is unique per row of that table (5,675 rows, 5,675 distinct triples, no NULL in any of the
+-- and is unique per row of that table (5,668 rows, 5,668 distinct triples, no NULL in any of the
 -- three); these presets neither join nor aggregate, so one output row is one mart row and
 -- appending the triple makes the ordering total. It is a SUFFIX -- gauge_delta still ranks.
 --
 -- ALL THREE COLUMNS, never the route pair alone, and here that is measured rather than argued:
--- gauge_delta = 0.0 is a SINGLE tie run of 563 rows spanning 27 carriers and 530 distinct route
--- pairs, inside which 33 pairs are flown by more than one carrier. A route-only tiebreak leaves
--- those 33 pairs' rows in merge order -- still nondeterministic, and green against any fixture
+-- gauge_delta = 0.0 is a SINGLE tie run of 570 rows spanning 28 carriers and 524 distinct route
+-- pairs, inside which 46 pairs are flown by more than one carrier. A route-only tiebreak leaves
+-- those 46 pairs' rows in merge order -- still nondeterministic, and green against any fixture
 -- keyed on route alone. The grain is a carrier-route PAIR, never a route.
 --
 -- The tiebreak is written LITERALLY rather than as a second substituted token, and that is the
@@ -52,7 +52,7 @@ WHERE route_key_low <> route_key_high
 -- direction token would create precisely the second substitution site the paragraph above
 -- exists to avoid, and ascending is the order 200_mart_route_health.sql stores its rows in.
 --
--- Ties are real in this data, not hypothetical: 2 tie runs covering 565 of the 5,389
+-- Ties are real in this data, not hypothetical: 5 tie runs covering 578 of the 5,359
 -- qualifying rows.
 ORDER BY gauge_delta {{DIRECTION}}, op_airline_id, route_key_low, route_key_high
 LIMIT $limit

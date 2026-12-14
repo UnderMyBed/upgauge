@@ -229,8 +229,8 @@ describe("renderSegmentMap", () => {
   // months THE AIRPORT was served, which is the UNION of its incident segments' month sets.
   // A union cannot be folded out of per-segment counts: `max()` is a lower bound, `sum()`
   // double-counts every shared month, and neither is the answer. Measured over every /carrier
-  // type map in the trailing 12 (9,897 node marks), a `max()` fold gets the month count wrong
-  // on 1,997 and the VERDICT wrong on 150. The exact denominator would need a pivot grouped by
+  // type map in the trailing 12 (9,797 node marks before the arc cap), a `max()` fold gets the
+  // month count wrong on 1,932 and the VERDICT wrong on 141. The exact denominator would need a pivot grouped by
   // endpoint airport, and `endpoint_airport_id` is `filter_only` in the catalog -- so the rule
   // is the one this data supports exactly, rather than an approximation of the old one.
   it("marks a node below floor when EVERY incident segment is, on disjoint months", () => {
@@ -340,8 +340,8 @@ describe("renderSegmentMap", () => {
   });
 
   it("breaks a seats tie by code, on BOTH endpoints, not by array position", () => {
-    // F19 measured a seats tie at exactly the 400th row in 31 of the 36 capped views -- DL x
-    // type 614 has 164 route pairs all tied at 160.0 seats at the cut. Without a tiebreak HERE,
+    // F19 measured a seats tie at exactly the 400th row in 30 of the 35 capped views -- DL x
+    // type 614 has 191 route pairs all tied at 160.0 seats at the cut. Without a tiebreak HERE,
     // which of them draws on top is whatever order the array arrived in -- a property of this
     // function alone, independent of how a caller sorted (#136 gave the pivot its own).
     //
@@ -389,7 +389,7 @@ describe("renderSegmentMap", () => {
     // CHARACTERIZATION, not endorsement. `sameAirport` keys on the display code, which departs
     // from CLAUDE.md's "key on AIRPORT_ID, never letter codes" -- see its comment for why
     // (`GeoNode` carries no id and `NetworkMapInput` is pinned without one), for the
-    // measurement that makes it safe today (zero collisions among the 1,049 fact-present
+    // measurement that makes it safe today (zero collisions among the 1,054 fact-present
     // airports; `dim_airport` has 20+ overall, `AUS` being both 10423 and 16440), and for what
     // a fact-present collision would cost: a legitimate route between two DISTINCT airports
     // read as a self-segment and dropped.
@@ -776,9 +776,8 @@ describe("a map with nothing drawable still serves a usable canvas (#122/#123)",
   // THE ARM THE CROP ALMOST DELETED. `fetchCarrierTypeNetwork` deliberately returns a non-null
   // `SegmentMapInput` with ZERO segments on two arms -- every route quarantined, and an only
   // filing that is same-airport -- specifically so the disclosure reaches the reader instead of
-  // vanishing behind a missing panel. `/carrier/F4?type=SHORT360` and
-  // `/aircraft/SHORT360?carrier=F4` are the live view of the first arm; `carrierTypeNetwork.test.ts`
-  // pins the second (8E x 340, its own fixed 2025-06..2026-05 window) at the producer. Nothing
+  // vanishing behind a missing panel. `carrierTypeNetwork.test.ts` pins both
+  // at the producer (F4 x 489 and 8E x 340, its own fixed 2025-06..2026-05 window). Nothing
   // pinned them at the RENDERER, which is how a crop computed
   // from an empty band list shipped: `Math.min(...[])` is `Infinity`.
   //
@@ -877,7 +876,7 @@ describe("the canvas is cropped to the panels that carry points (#123, absorbing
     // THE DEFECT, ASSERTED AS A WINDOW. An Alaska-only network drew a small ALASKA inset under
     // ~320px of empty conterminous panel, because `renderMapCore` already emitted an inset
     // FRAME only for a panel the network reaches while the CANVAS was not subject to the same
-    // rule. Reproduced on `/airport/BET`, `/airport/JZM` and `/airport/OQZ`.
+    // rule. Reproduced on `/airport/BET`.
     //
     // BOTH ENDS ARE ASSERTED, and that is the whole design of this test. "The height shrank"
     // passes for a renderer that crops to the ink and drops the frame's own top edge; "the top

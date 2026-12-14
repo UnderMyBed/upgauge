@@ -12,8 +12,8 @@ import { displayValue, resolutionKey, type AircraftRef } from "@/lib/resolve";
 
 describe("slugFor", () => {
   it("passes through a short name that is already a path segment", () => {
-    // 36 of the 112 fact-present short names carry no separator at all and 65 carry only a
-    // hyphen; for all 101 the transform must be the identity, or every one of them 404s.
+    // 38 of the 113 fact-present types' short names carry no separator at all and 60 carry only a
+    // hyphen; for all 98 the transform must be the identity, or every one of them 404s.
     expect(slugFor("B737-8")).toBe("B737-8");
     expect(slugFor("ERJ-175")).toBe("ERJ-175");
     expect(slugFor("SKYHAWK")).toBe("SKYHAWK");
@@ -64,7 +64,7 @@ describe("shortNameCandidates", () => {
 
   it("refuses to expand a slug with more separators than any real type has", () => {
     // A bound, not a nicety: the candidate set is 3^n, so `/aircraft/-------------------`
-    // would otherwise ask DuckDB to bind 3^19 parameters. The measured maximum over all 111
+    // would otherwise ask DuckDB to bind 3^19 parameters. The measured maximum over all 112
     // fact-present slugs is 2 (pinned by the live-catalog test below), so this cap is 2x the
     // real world and still finite.
     expect(shortNameCandidates("A-B-C-D-E-F")).toBeNull();
@@ -102,7 +102,7 @@ describe("the slug transform against the live catalog", () => {
       const code = String(r.aircraft_type);
       return displayValue(result.resolved.get(resolutionKey("aircraft_type", code)), code);
     });
-    expect(names.length).toBe(112);
+    expect(names.length).toBe(113);
 
     const bySlug = new Map<string, string[]>();
     for (const name of names) {
@@ -115,7 +115,7 @@ describe("the slug transform against the live catalog", () => {
     // a transform that also replaced, say, '.' would fold new pairs in here.
     expect(collisions.map(([slug]) => slug)).toEqual(["CE-180"]);
     expect(new Set(collisions[0][1])).toEqual(new Set(["CE-180"]));
-    expect(bySlug.size).toBe(111);
+    expect(bySlug.size).toBe(112);
 
     // ...and the separator bound the candidate expansion depends on.
     const worst = Math.max(...[...bySlug.keys()].map((s) => s.split("-").length - 1));
@@ -143,8 +143,8 @@ describe("resolveAircraftSlug", () => {
     //
     // This used A321/LR until the 20260807 refresh, when BTS renamed type 699 to 'A321nXLR'
     // -- a name with NO separator, which cannot exercise this path at all. A320-1/2 (code 694)
-    // is the replacement: the highest-traffic separator-bearing type in the catalog, 987 M
-    // seats, still filing as of 2026-04. It also carries TWO slug separators where A321/LR had
+    // is the replacement: the highest-traffic separator-bearing type in the catalog, 1,014 M
+    // seats, still filing as of 2026-09. It also carries TWO slug separators where A321/LR had
     // one, so it exercises the 3^2 expansion rather than the 3^1 case.
     const r = await resolveAircraftSlug("A320-1-2");
     if (r.kind !== "ok") throw new Error(`expected ok, got ${r.kind}`);
@@ -198,8 +198,8 @@ describe("resolveAircraftSlug", () => {
     // lookup_aircraft_by_name.sql's header -- it is the C-90 *under* that short name that never
     // filed, not the short name itself. The test failed, which is the point of writing it
     // first. The real claim is the one the fact-presence filter earns: 12 short names name more
-    // than one dim_aircraft_type row, and for 11 of them the filter picks out the one that
-    // actually flew. Falsifiable: without it, KINGAIR matches two rows and this page 500s.
+    // than one dim_aircraft_type row: for 3 of them, KINGAIR included, the filter picks out the
+    // one that actually flew, 8 never flew under any code, and CE-180 stays ambiguous. Falsifiable: without it, KINGAIR matches two rows and this page 500s.
     const r = await resolveAircraftSlug("KINGAIR");
     if (r.kind !== "ok") throw new Error(`expected ok, got ${r.kind}`);
     expect(r.type.id).toBe("406");

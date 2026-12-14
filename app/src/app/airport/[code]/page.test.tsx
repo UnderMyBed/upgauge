@@ -89,17 +89,17 @@ const MONTH_NAMES = [
 ];
 
 // EVERY figure below is measured against upgauge.duckdb for SEA (airport_id 14747) over the
-// trailing 12 months 2025-07..2026-06, and every one of them is a figure an ORIGIN-ONLY page
-// gets wrong. That is the point: carriers (13) and aircraft types (25) are IDENTICAL either
+// trailing 12 months 2025-10..2026-09, and every one of them is a figure an ORIGIN-ONLY page
+// gets wrong. That is the point: carriers (12) and aircraft types (25) are IDENTICAL either
 // way, so a suite built on those two would pass against the bug this page exists to exclude.
 //
-//   seats          origin OR dest 53,343,024   origin only 26,695,264
-//   passengers     origin OR dest 43,868,418   origin only 21,921,227
-//   destinations   origin OR dest        142   origin only         138
-//   AS's seats     origin OR dest 26,112,814   origin only 13,071,865
+//   seats          origin OR dest 53,453,605   origin only 26,749,602
+//   passengers     origin OR dest 43,696,665   origin only 21,830,332
+//   destinations   origin OR dest        145   origin only         140
+//   AS's seats     origin OR dest 26,393,906   origin only 13,211,704
 //
-// And the third term, which is not a formality: 17 same-airport (origin = dest) filings at
-// SEA carry 12,015 seats, so a naive origin + dest reads 53,355,039 rather than 53,343,024.
+// And the third term, which is not a formality: 15 same-airport (origin = dest) filings at
+// SEA carry 11,805 seats, so a naive origin + dest reads 53,465,410 rather than 53,453,605.
 describe("/airport/<code>", () => {
   it("renders the airport's code and name, never the bare AIRPORT_ID", async () => {
     const { container } = render(await renderSEA());
@@ -116,56 +116,56 @@ describe("/airport/<code>", () => {
   });
 
   it("counts BOTH endpoints, not departures alone", async () => {
-    // The one test this task exists for. 53,343,024 fails for an origin-only page
-    // (26,695,264) AND for a page that forgets the overlap term (53,355,039).
+    // The one test this task exists for. 53,453,605 fails for an origin-only page
+    // (26,749,602) AND for a page that forgets the overlap term (53,465,410).
     const { container } = render(await renderSEA());
     const stats = container.querySelector(".stats")?.textContent ?? "";
-    expect(stats).toContain("53,343,024");
-    expect(stats).not.toContain("26,695,264");
-    expect(stats).not.toContain("53,355,039");
+    expect(stats).toContain("53,453,605");
+    expect(stats).not.toContain("26,749,602");
+    expect(stats).not.toContain("53,465,410");
   });
 
   it("counts arrivals in passengers and destinations too, not only in seats", async () => {
     // A page that fixed the seat total alone -- by, say, doubling the origin figure -- would
     // pass the test above. Passengers and destinations are separately wrong under origin-only
-    // (21,921,227 and 138), and the destination count cannot be reached by scaling anything.
+    // (21,830,332 and 140), and the destination count cannot be reached by scaling anything.
     const { container } = render(await renderSEA());
     const stats = container.querySelector(".stats")?.textContent ?? "";
-    expect(stats).toContain("43,868,418");
-    expect(stats).not.toContain("21,921,227");
-    // SCOPED to the Destinations stat's own value node. `toContain("142")` over the whole strip
+    expect(stats).toContain("43,696,665");
+    expect(stats).not.toContain("21,830,332");
+    // SCOPED to the Destinations stat's own value node. `toContain("145")` over the whole strip
     // would be a three-digit substring match: it happens to be unambiguous against today's other
-    // stats, but 142 is a substring of any figure containing it, so the assertion could pass for
+    // stats, but 145 is a substring of any figure containing it, so the assertion could pass for
     // a reason other than the destination count being right. The whole point of this figure is
-    // that origin-only reads 138 and nothing can scale its way there.
+    // that origin-only reads 140 and nothing can scale its way there.
     const destinations = [...container.querySelectorAll(".stats .stat")].find(
       (s) => s.querySelector(".k")?.textContent === "Destinations",
     );
-    expect(destinations?.querySelector(".v")?.textContent).toBe("142");
+    expect(destinations?.querySelector(".v")?.textContent).toBe("145");
   });
 
   it("computes load factor and avg gauge from summed parts, never by averaging carriers", async () => {
-    // Ratio of sums: 43,868,418 / 53,343,024 = 82.24%, and 53,343,024 / 365,576 = 145.9.
-    // The mean of the 13 carrier load factors is 83.94% and the mean of their gauges is
-    // 166.7 -- both plausible, both wrong, both what AVG(load_factor) produces.
+    // Ratio of sums: 43,696,665 / 53,453,605 = 81.75%, and 53,453,605 / 365,061 = 146.4.
+    // The mean of the 12 carrier load factors is 82.75% and the mean of their gauges is
+    // 163.0 -- both plausible, both wrong, both what AVG(load_factor) produces.
     const { container } = render(await renderSEA());
     const stats = container.querySelector(".stats")?.textContent ?? "";
-    expect(stats).toContain("82.24%");
-    expect(stats).toContain("145.9");
-    expect(stats).not.toContain("83.94%");
-    expect(stats).not.toContain("166.7");
+    expect(stats).toContain("81.75%");
+    expect(stats).toContain("146.4");
+    expect(stats).not.toContain("82.75%");
+    expect(stats).not.toContain("163.0");
   });
 
   it("lists the carriers at the airport by code, biggest first, counting both directions", async () => {
     const { container } = render(await renderSEA());
     const first = container.querySelector("tbody tr");
     const cells = [...(first?.querySelectorAll("td") ?? [])].map((c) => c.textContent);
-    // Alaska, by a distance, at SEA. 26,112,814 seats over both endpoints; 13,071,865
+    // Alaska, by a distance, at SEA. 26,393,906 seats over both endpoints; 13,211,704
     // departing only -- so this row alone distinguishes the two implementations.
     expect(cells[1]).toBe("AS");
-    expect(cells.join(" ")).toContain("26,112,814");
+    expect(cells.join(" ")).toContain("26,393,906");
     const codes = [...container.querySelectorAll("tbody td.id")].map((c) => c.textContent);
-    expect(codes.length).toBe(13);
+    expect(codes.length).toBe(12);
     expect(codes.every((c) => /^[A-Z0-9]{2}$/.test(c ?? ""))).toBe(true);
   });
 
@@ -187,8 +187,8 @@ describe("/airport/<code>", () => {
   it("draws the chart over both endpoints too, not just departures", async () => {
     // The stat strip and the chart are fed by two SEPARATE unions, so fixing one leaves the
     // other free to be half the airport -- and a half-height stacked area looks perfectly
-    // normal. The y axis is the witness: SEA's busiest month is 5,345,819 seats over both
-    // endpoints and 2,675,160 departing only (measured, 2025-07), so a 4M tick exists on the
+    // normal. The y axis is the witness: SEA's busiest month is 5,347,666 seats over both
+    // endpoints (2026-07) and 2,675,160 departing only (2025-07), so a 4M tick exists on the
     // honest chart and CANNOT exist on an origin-only one.
     const { container } = render(await renderSEA());
     const ticks = [...(container.querySelectorAll(".chart:not(.heatmap) svg text") ?? [])].map(
@@ -484,8 +484,8 @@ describe("/airport/<code> with nothing in the trailing 12 months", () => {
 });
 
 describe("/airport/<code> truncation disclosure", () => {
-  // SEA's real trailing-12 traffic pivot returns 658 (carrier, origin, dest) groups, against a
-  // 5,000 limit no airport in this database reaches (measured worst case is ORD at 1,700), so
+  // SEA's real trailing-12 traffic pivot returns 652 (carrier, origin, dest) groups, against a
+  // 5,000 limit no airport in this database reaches (measured worst case is ORD at 1,696), so
   // nothing in production data exercises this branch. `AirportView` takes the limit
   // as an explicit parameter for exactly that reason -- same split, same justification, as
   // RouteView's.
@@ -848,8 +848,8 @@ describe("/airport/<code> renders an unknowable sum as absence, not zero", () =>
     //
     // BOTH SIDES OF THE PLURAL, because either alone is half a fixture: a one-destination page
     // cannot fail a hard-coded `destination`, and a two-destination page cannot fail a
-    // hard-coded `destinations`. The live warehouse offered only the first (the two airports
-    // whose whole window is quarantined have one destination each); constructed rows can vary
+    // hard-coded `destinations`. The live warehouse offers only the first (the one airport
+    // whose whole window is quarantined, LNI, has one destination); constructed rows can vary
     // the count, which is the point of constructing them.
     // MUTANT: hardcode `destinations` -> the one-destination half reddens. MUTANT: hardcode
     // `destination` -> the two-destination half reddens. In-repo precedent: networkMap.test.ts
@@ -878,12 +878,12 @@ describe("/airport/<code> renders an unknowable sum as absence, not zero", () =>
 });
 
 // ---------------------------------------------------------------------------------------
-// Issue #118 design review, FIX 2: the `null` seed changes 290 pages nothing else pins.
+// Issue #118 design review, FIX 2: the `null` seed changes 302 pages nothing else pins.
 //
 // `airportTotals` seeded at `null` also makes `airportTotals([])` unknowable, so a fact-present
-// airport with NO rows in the trailing 12 now reports `—` where it reported `0`. Measured: 290
-// such airports, against the 2 whose rows are all quarantined -- so the change's real footprint
-// is 292 pages, not 2, and 290 of them are reached by a code path no test named. A future
+// airport with NO rows in the trailing 12 now reports `—` where it reported `0`. Measured: 302
+// such airports, against the 1 whose rows are all quarantined -- so the change's real footprint
+// is 303 pages, not 1, and 302 of them are reached by a code path no test named. A future
 // "simplify the seed back to 0" reverts all of them silently. (The airport total this is a
 // fraction of is a `test_stated_counts.py`-gated figure and lives in docs/data/invariants.md;
 // a hand-written copy here would rot silently, which is what that gate exists to prevent.)
@@ -892,7 +892,7 @@ describe("/airport/<code> renders an unknowable sum as absence, not zero", () =>
 // window with no row is neither "nobody flew" nor "0 seats flew". The two absences are
 // different findings and `AirportEmptyState` is what names which one this page is in.
 //
-// 05A has zero rows in 2025-07..2026-06 (measured). This absence is pinned LIVE rather than
+// 05A has zero rows in 2025-10..2026-09 (measured). This absence is pinned LIVE rather than
 // constructed, because the two absences expire differently: an `asOf` advance walks the window
 // off a wholly-quarantined subject, which is why the rows above are built rather than borrowed,
 // but it only lengthens the silence of an airport that stopped filing.
@@ -932,8 +932,8 @@ describe("/airport/<code> with nothing filed in the window", () => {
     // The em dash says "no measure"; only this says WHY, and it is a different why from the
     // wholly-quarantined window's above.
     // SCOPED TO THE FOOT, and the negative is the point: `seats === null` is true here too,
-    // so a clause gated on that alone tells 290 pages that every filing at them was
-    // quarantined -- inventing a finding on 290 pages to fix it on 2. This test caught exactly
+    // so a clause gated on that alone tells 302 pages that every filing at them was
+    // quarantined -- inventing a finding on 302 pages to fix it on 1. This test caught exactly
     // that before it shipped.
     // MUTANT: gate `quarantineClause` on `totals.seats === null` alone -> red.
     const { container } = render(await empty());
@@ -992,20 +992,19 @@ describe("/airport/<code> sorts below-floor rows last", () => {
     // agree and "contiguous block at the bottom" would pass against the bug it exists to catch.
     // That is exactly how M4c's two-sort fixture failed.
     //
-    // RE-DERIVED UNDER THE MONTHLY FLOOR (#134) rather than assumed to have survived it: STT
-    // still discriminates, and by a wider margin than before. Trailing 12 to 2026-06, STT's four
-    // below-floor carriers are SY (9,300 seats, 50 departures across 5 months -- 10.0 a month),
-    // F9 (5,296 / 28 / 2 -- 14.0), MQ (380 / 5 / 3 -- 1.7) and LF (90 / 3 / 3 -- 1.0), while VD
-    // is SCORED on 115 seats and 120 departures in the single month it flew. So the measure
+    // Measured under the monthly floor (#134), trailing 12 to 2026-09: STT's three below-floor
+    // carriers are SY (9,300 seats, 50 departures across 5 months -- 10.0 a month), MQ
+    // (380 / 5 / 3 -- 1.7) and LF (90 / 3 / 3 -- 1.0), while VD is SCORED on 115 seats and 120 departures in the single month it flew. So the measure
     // sort puts a below-floor row 9,300 seats ABOVE a scored one and the two orderings genuinely
     // disagree. VD earns its place twice over: at 120 departures in one month it is exactly the
     // row a flat 360-per-window floor would have branded sparse.
     //
     // If a BTS refresh ends that, this goes red and the fixture MOVES to another airport
     // (CLAUDE.md, "MOVE the fixture") rather than the assertion above quietly becoming vacuous.
-    // `Number.isFinite` drops the unknowable row -- STT's F4 renders `—` for every measure
-    // (its whole window is quarantined), and NaN would poison both extrema. It is neither
-    // below floor nor comparable by seats, so it takes no part in this comparison.
+    // `Number.isFinite` drops an unknowable row: a carrier whose whole window is quarantined
+    // renders `—` for every measure, and NaN would poison both extrema. Such a row is neither
+    // below floor nor comparable by seats, so it takes no part in this comparison. STT has none
+    // in this window; the guard is for the refresh that gives it one.
     const rows = carrierRowsRendered(render(await stt()).container);
     const seatsOf = (below: boolean) =>
       rows.filter((r) => r.belowFloor === below && Number.isFinite(r.seats)).map((r) => r.seats);

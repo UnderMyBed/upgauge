@@ -190,17 +190,17 @@ describe("the default export's card input", () => {
     expect(input.stats.slice(0, 5).map((s) => s.value)).toEqual(["—", "—", "—", "—", "—"]);
   });
 
-  // QUARANTINE BESIDE REAL TRAFFIC: the Caravan carries 75 quarantined rows in this window and
+  // QUARANTINE BESIDE REAL TRAFFIC: the Caravan carries 83 quarantined rows in this window and
   // stateable traffic across 13 operating carriers.
-  // MUTANT: key `cardSixthStat` on `quarantinedRows > 0` alone -> `Quarantined 75` -> red.
+  // MUTANT: key `cardSixthStat` on `quarantinedRows > 0` alone -> `Quarantined 83` -> red.
   it("keeps the carrier count where quarantined rows sit beside stateable traffic", async () => {
     const input = await cardInputFor("CARAVAN");
     expect(input.stats[5]).toEqual({ label: "Carriers", value: "13" });
     expect(input.stats.map((s) => s.value)).not.toContain("—");
   });
 
-  // The MD-80 stopped filing in 2023-04, so its trailing-12 pivot returns no rows -- 39 of this
-  // dataset's 112 fact-present types are in that state.
+  // The MD-80 stopped filing in 2023-04, so its trailing-12 pivot returns no rows -- 43 of this
+  // dataset's 113 fact-present types are in that state.
   // MUTANT: key `cardSixthStat` on `totals.seats === null` alone -> `Quarantined 0` -> red.
   // MUTANT: seed `sumColumn` at 0 -> the first five stop being dashes -> red.
   it("keeps the carrier count on a type that filed nothing in the window", async () => {

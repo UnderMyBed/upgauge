@@ -11,9 +11,10 @@
 -- lines below, same as CASE guards elsewhere in this codebase that are documentation rather
 -- than the load-bearing mechanism (200_mart_route_health.sql's `p12_months_present = 0` CASE).
 --
--- The reason this guarantee matters at all: 361 of the 5,675 carrier-route pairs in
+-- The reason this guarantee matters at all: 388 of the 5,668 carrier-route pairs in
 -- mart_route_health have a NULL health_score for one of three data-availability reasons:
--- 281 no prior window, 93 no filed schedule, overlap 13 (docs/product/features.md). A NULL
+-- 303 no prior window, 1 whose every prior filing was quarantined, 99 no filed schedule,
+-- overlap 15 (docs/product/features.md). A NULL
 -- sorted first would present them as the most distressed pairs in the system, which is
 -- exactly the misrepresentation that document's standing UI requirement forbids.
 --
@@ -41,6 +42,6 @@ WHERE route_key_low <> route_key_high
 -- three columns, never the route pair alone: the grain is a carrier-route PAIR. watch_gauge.sql
 -- carries the full rule and the measurement that proves route alone is not total.
 --
--- Ties are real here even on a float score: 1 tie run covering 6 of the 4,935 qualifying rows.
+-- Ties are real here even on a float score: 1 tie run covering 5 of the 4,984 qualifying rows.
 ORDER BY health_score ASC NULLS LAST, op_airline_id, route_key_low, route_key_high
 LIMIT $limit

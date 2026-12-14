@@ -68,7 +68,7 @@ function monthRange(from: string, to: string): string[] {
 }
 
 /** `skip` is the months the SUBJECT filed nothing in -- no row for any type, which is what a
- * real absence looks like in a pivot result (14,378 of 23,167 route pairs have at least one).
+ * real absence looks like in a pivot result (14,629 of 23,483 route pairs have at least one).
  * Not the same thing as a type with zero seats in a month it did fly. */
 function rows(
   types: TypeSpec[],
@@ -303,8 +303,8 @@ describe("AircraftMixChart", () => {
     // Paired with the test above on purpose: alone, this passes for a component that never
     // renders an annotation at all. FLEET's leader is constant, so the honest output is
     // nothing -- and `findCrossover` returns null for
-    // 4,152 of the 16,345 real routes whose chart draws (25.4%),
-    // JFK-LAX included. The population is the drawing routes, not all 22,635: a route whose
+    // 4,209 of the 16,593 real routes whose chart draws (25.4%),
+    // JFK-LAX included. The population is the drawing routes, not all 22,947: a route whose
     // chart does not draw never reaches the function.
     const container = chart(FLEET);
     expect(textsOf(container).some((t) => t.includes("overtakes"))).toBe(false);
@@ -389,7 +389,7 @@ describe("AircraftMixChart", () => {
 
   it("draws a single filed month between two gaps instead of erasing it", () => {
     // An area needs two points, so a one-month run serializes to a degenerate, invisible path
-    // -- and 9,667 of 23,167 route pairs (42%) have at least one isolated interior month.
+    // -- and 9,867 of 23,483 route pairs (42%) have at least one isolated interior month.
     // Dropping the filing would be the same class of dishonesty as inventing one, so those
     // runs are stroked. Breaks if the solo mark is removed: the month vanishes silently, which
     // is exactly the failure that would not be noticed.
@@ -522,7 +522,7 @@ describe("AircraftMixChart stacked by operating carrier", () => {
   it("says what the ramp means for THIS stack, which is not what it means across types", () => {
     // Across aircraft types a darker band is bigger metal. Across carriers of ONE type it is
     // the SAME metal fitted denser -- measured over the full window, F9 fits 230.0 seats into
-    // the A321 to B6's 175.9. Breaks if the key's note stays "smallest metal", which would
+    // the A321 to UA's 150.0. Breaks if the key's note stays "smallest metal", which would
     // describe an encoding this chart is not drawing.
     const key = chart(FLEET_BY_CARRIER, "B737-8", BY_CARRIER).querySelector(".ckey")!.textContent;
     expect(key).toContain("least dense cabin");
@@ -598,7 +598,7 @@ describe("the chart names WHICH absence each month is", () => {
     expect(container.textContent).toContain("1 month understated");
     // The note names the MARK, not just a total: the unstateable cell is painted at zero height
     // inside a drawn month (a stacked area's y is cumulative, so one band cannot be holed), and
-    // 249 of the 420 such cells belong to a top-five MEMBER band across 87 pairs. A reader
+    // 258 of the 438 such cells belong to a top-five MEMBER band across 87 pairs. A reader
     // watching a named band flatten can only recover that from this sentence.
     expect(container.textContent).toContain("drawn at zero height");
     expect(container.textContent).toContain("the stack is lower than the real total");

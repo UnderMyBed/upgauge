@@ -16,11 +16,10 @@ const ORD_ID = 13930;
 // nobody noticed the map claiming their service flew nothing.
 const BTT_ID = 10783; // Bettles -- 16 route-grain rows, one of them the wholly-quarantined BTT-UMT
 const VEE_ID = 15581; // Venetie -- the ONE airport carrying both kinds of quarantined pair
-const A18_ID = 10031; // Kantishna -- whose whole trailing-12 network is one quarantined pair
+const A18_ID = 10031; // Kantishna -- whose whole network in that window is one quarantined pair
 const FAI_ID = 11630; // Fairbanks -- quarantined ROWS on its pairs, but no wholly-quarantined PAIR
 
-/** The trailing 12 as of this warehouse's own `max(year_month)` (2026-05), written as a FIXED
- *  window for the reason every other figure in this file is: `trailing12From(asOf)` moves with
+/** The twelve months ending 2026-05, written as a FIXED window for the reason every other figure in this file is: `trailing12From(asOf)` moves with
  *  the dataset, and a test whose window moves cannot pin a count. */
 const T12_FROM = "2025-06";
 const T12_TO = "2026-05";
@@ -81,7 +80,7 @@ describe("fetchAirportNetwork, against the warehouse", () => {
   it("passes the same-airport seat total through rather than discarding it", async () => {
     // Measured directly against fct_route_month: ORD's same-airport rows sum to 73,082 seats
     // over 2025-05..2026-04, the FIXED window this test queries. docs/design/system.md and
-    // docs/data/invariants.md state 77,795 for the trailing 12 (2025-07..2026-06) -- a
+    // docs/data/invariants.md state 83,840 for the trailing 12 (2025-10..2026-09) -- a
     // different window, not a different answer. A re-pin sweep once updated this comment to
     // the trailing-12 figure while leaving the assertion on its own fixed window, which is how
     // a green test came to be documented by a number it does not assert.
@@ -96,7 +95,7 @@ describe("fetchAirportNetwork, against the warehouse", () => {
 
   it("resolves exactly 268 route-grain rows for ORD, and renders 267 arcs", async () => {
     // 268 is ORD's route count over 2025-05..2026-04, the FIXED window this test queries --
-    // not the trailing 12, which is 274 far-endpoints and 273 drawable (docs/data/invariants.md
+    // not the trailing 12, which is 273 far-endpoints and 272 drawable (docs/data/invariants.md
     // § Route identity). One of the 268 is the same-airport row itself, which renderNetworkMap
     // must exclude from the drawn set (system.md's arc-encoding section states the same rule
     // against this same fixed window).

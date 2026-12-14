@@ -46,23 +46,23 @@ joins on it by month.
 | **Alaska** | **Hawaiian (HA)** | owned | **2024-09** | **present** | Alaska Air Group acquired Hawaiian Holdings Sept 2024; SOC Oct 2025; `HA` flight numbers retire ~Apr 2026 |
 
 Contract rows, each with the passengers it moves (passenger configs, non-quarantined,
-2015-01..2026-06) and the evidence for its boundary months. The `source` column of
+2015-01..2026-09) and the evidence for its boundary months. The `source` column of
 `pipeline/reference/mainline_group.csv` carries each row's primary URL.
 
 | Parent | Carrier | Basis | From | To (exclusive) | Pax | Evidence |
 |---|---|---|---|---|---|---|
-| United | CommutAir (C5) | contract | window start | present | 26.6M | United Express only (commuteair.com/about); United holds 40% since 2016. Hub share ~100% United every quarter |
+| United | CommutAir (C5) | contract | window start | present | 27.4M | United Express only (commuteair.com/about); United holds 40% since 2016. Hub share ~100% United every quarter |
 | American | Air Wisconsin (ZW) | contract | window start | 2017-09 | 12.9M | Harbor Diversified 10-K FY2019: American flying ended before March 2018, United began 2017-09. Hub share ~90% American to 2017-Q3 |
 | United | Air Wisconsin (ZW) | contract | 2018-03 | 2023-03 | 15.3M | Harbor 10-K FY2022; FY2024 note R9: second American contract from 2023-03, United withdrawn early 2023-06. Hub-share overlap visible 2017-Q4/2018-Q1 |
 | American | Air Wisconsin (ZW) | contract | 2023-07 | 2025-04 | 3.7M | Harbor FY2024 R9; 8-K EX-99.1: American contract ended 2025-04-03. Off United hubs from 2023-Q2 |
 | United | Mesa (YV) | contract | 2023-05 | 2025-12 | 13.3M | Mesa 10-K FY2023: American wound down by 2023-04-03. Republic–Mesa merger closed 2025-11-25. Hub share ~100% United from 2023-Q2 |
-| United | GoJet (G7) | contract | 2021-01 | present | 13.0M | Delta 10-K FY2019: GoJet ends by end of 2020; absent from FY2020. United hub share jumps 2021-Q4 |
+| United | GoJet (G7) | contract | 2021-01 | present | 13.9M | Delta 10-K FY2019: GoJet ends by end of 2020; absent from FY2020. United hub share jumps 2021-Q4 |
 | United | ExpressJet (EV) | contract | 2019-02 | 2020-10 | 6.4M | Delta flying ended 2018-11 (Bend Bulletin 2018-12-19), American 2019-01; last United flight 2020-09-30 (AirlineGeeks 2020-08-24); SkyWest 10-K FY2018 |
 | United | Trans States (AX) | contract | 2019-01 | 2020-05 | 3.6M | American flying lasted until December 2018 (Cranky Flier 2020-08-20); last United flight 2020-04-01. Medium source; American hub share 10% → 0% at 2019-Q1 corroborates |
 | Hawaiian | Empire (EM) | contract | window start | 2021-02 | 1.1M | 'Ohana by Hawaiian 2014-03 → 2021-01-14 (Civil Beat 2014-03; Maui Now 2021-05-27; Star-Advertiser 2021-01-06) |
 
-The nine contract rows move 95.9M passengers, 1.1% of the window's; 78.3M of it rolls up to
-United, +8.2% on the 951.3M United carries itself.
+The nine contract rows move 97.7M passengers, 1.1% of the window's; 80.0M of it rolls up to
+United, +8.1% on the 982.0M United carries itself.
 
 **The concept is single-parent exclusivity, by ownership or by contract — not aircraft
 size.** Virgin America and Hawaiian are mainline carriers that became wholly-owned

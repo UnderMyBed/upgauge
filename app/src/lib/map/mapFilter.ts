@@ -119,10 +119,10 @@ export type MapFilter<Id extends string | number = string | number> =
  * Both patterns forbid `%` structurally rather than by a separate rule, because neither
  * alphabet contains it. They are MEASURED against the real catalog, not guessed:
  *
- *   - every one of `dim_carrier`'s 1,658 distinct codes matches `[A-Z0-9]{2,3}` -- all 114
+ *   - every one of `dim_carrier`'s 1,660 distinct codes matches `[A-Z0-9]{2,3}` -- all 114
  *     fact-present ones included, zero lower-case, none longer than 3.
- *   - every one of `dim_aircraft_type`'s 433 distinct short names produces a `slugFor` slug
- *     matching `[A-Z0-9-]+`, none longer than 8 -- all 111 fact-present slugs included.
+ *   - every one of `dim_aircraft_type`'s 435 distinct short names produces a `slugFor` slug
+ *     matching `[A-Z0-9-]+`, none longer than 8 -- all 112 fact-present slugs included.
  *
  * `mapFilter.test.ts` asserts both against the live catalog, so a BTS refresh that ships a
  * four-character carrier code or a slug carrying a new character fails a TEST rather than
@@ -245,10 +245,8 @@ export async function resolveTypeFilter(raw: string | null): Promise<MapFilter<s
  *
  * So: more than one holder is `ambiguous`; zero or one is `unknown`. One holder is NOT
  * ambiguous -- there is a single airline, it simply has never filed a T-100 Segment row, which
- * is the COMMON carrier 404 (1,544 of `dim_carrier`'s 1,658 distinct codes -- measured, and
- * pinned by this module's own test; `carrier.ts:52-63` states 1,543/1,657, one lower on both,
- * which is a pre-existing staleness in four files rather than a disagreement with this one) and
- * is honestly "nothing to filter by", not "we refuse to choose".
+ * is the COMMON carrier 404 (1,546 of `dim_carrier`'s 1,660 distinct codes -- measured, and
+ * pinned by this module's own test) and is honestly "nothing to filter by", not "we refuse to choose".
  *
  * `holders` name the airline AND its id, because the two Pan Am rows are BYTE-IDENTICAL by
  * name -- a bare name list would print the same string twice and tell a reader nothing about
@@ -279,7 +277,7 @@ export async function resolveCarrierFilter(raw: string | null): Promise<MapFilte
   if (resolved.kind === "redirect") {
     // Unreachable under the bound, for `resolveTypeFilter`'s reason and one more that is
     // measured: `resolveCarrier` redirects when `carrier.code !== slug`, and every one of
-    // dim_carrier's 1,658 codes is already upper-case `[A-Z0-9]`, so an upper-case input that
+    // dim_carrier's 1,660 codes is already upper-case `[A-Z0-9]`, so an upper-case input that
     // matches a row equals that row's stored code. Handled in the same fail-safe direction.
     return {
       kind: "unknown",

@@ -124,16 +124,16 @@ describe("/aircraft/<slug>", () => {
   });
 
   it("computes the stat strip from summed parts, not by averaging the carrier rows", async () => {
-    // Measured over the trailing 12 months (2025-07..2026-06) for BTS type 614:
-    // seats 165,204,182 · passengers 129,452,717 · departures 967,055.
-    // Sum(pax)/Sum(seats) = 78.36%; Sum(seats)/Sum(dep) = 170.8. The mean of the seven carrier
-    // rows is 79.62% and 171.8, so these two assertions distinguish them --
+    // Measured over the trailing 12 months (2025-10..2026-09) for BTS type 614:
+    // seats 164,485,006 · passengers 127,980,777 · departures 963,018.
+    // Sum(pax)/Sum(seats) = 77.81%; Sum(seats)/Sum(dep) = 170.8. The mean of the seven carrier
+    // rows is 79.01% and 171.8, so these two assertions distinguish them --
     // CLAUDE.md's #1 bug in every homemade T-100 tool.
     const { container } = render(await page("B737-8"));
     const stats = container.querySelector(".stats")!.textContent ?? "";
-    expect(stats).toContain("165,204,182");
-    expect(stats).toContain("129,452,717");
-    expect(stats).toContain("78.36%");
+    expect(stats).toContain("164,485,006");
+    expect(stats).toContain("127,980,777");
+    expect(stats).toContain("77.81%");
     expect(stats).toContain("170.8");
     expect(stats).toContain("Carriers");
   });
@@ -175,7 +175,7 @@ describe("/aircraft/<slug>", () => {
 
   it("shades the carrier bands by cabin density, lightest first", async () => {
     // Measured, full window, BTS 614: WN 175.0 seats/departure (the most seats AND the densest
-    // cabin) down to AS 159.8 (the fewest seats AND the least dense). Seats order and gauge
+    // cabin) down to AS 159.9 (the fewest seats AND the least dense). Seats order and gauge
     // order are EXACT reverses on this type, so a single sort mislabels all five swatches --
     // this is the live-data half of the fixture in lib/chart/aircraftMix.test.ts.
     const { container } = render(await page("B737-8"));
@@ -210,7 +210,7 @@ describe("/aircraft/<slug> for a zero-padded BTS code", () => {
     // Every other type on this page (614, 655, 699) is a three-digit code that survives an
     // int-parse unchanged, so nothing else here can catch `Number(type.id)` in the filter --
     // and 13 fact-present types carry a leading zero. Under that mutation the filter becomes
-    // '36', matches no rows, and this page renders the empty state for a type that flew in 120
+    // '36', matches no rows, and this page renders the empty state for a type that flew in 125
     // months. Measured: 3 operating carriers in the trailing 12 months, 5 over the full window.
     const { container } = render(await page("SKYHAWK"));
     expect(container.querySelector(".entity .code")?.textContent).toBe("SKYHAWK");
@@ -374,14 +374,14 @@ describe("/aircraft/<slug> for a type that has stopped flying", () => {
 
 /** #108: the carrier x aircraft-type network map, entered from the type side.
  *
- * FIXTURES, measured against this warehouse over the trailing 12 to 2026-05 (B737-8 is BTS code
- * 614): WN files 1,318 distinct undirected pairs on it and AS files 325, against a
+ * FIXTURES, measured against this warehouse over the trailing 12 to 2026-09 (B737-8 is BTS code
+ * 614): WN files 1,329 distinct undirected pairs on it and AS files 331, against a
  * `NETWORK_ARC_CAP` of 400. Neither carrier has a quarantined or a same-airport group on this
  * type, so WN's map carries exactly one disclosure sentence and AS's carries none -- which is
  * what makes the pair able to tell a conditional cap note from an unconditional one. One page,
  * two sides of one boundary.
  *
- * The counts are asserted as a PATTERN, never as the literal 1,318: a BTS refresh moves it, and
+ * The counts are asserted as a PATTERN, never as the literal 1,329: a BTS refresh moves it, and
  * a fixture that has to be re-typed every month is a fixture that gets deleted. */
 describe("/aircraft/<slug> network map (#108)", () => {
   it("draws no map until a carrier is chosen, and says why", async () => {
@@ -443,7 +443,7 @@ describe("/aircraft/<slug> network map (#108)", () => {
   });
 
   it("states the cap when it hit one, and states nothing when it did not", async () => {
-    // A cap note rendered UNCONDITIONALLY reads "325 of 325 routes drawn." under AS and looks
+    // A cap note rendered UNCONDITIONALLY reads "331 of 331 routes drawn." under AS and looks
     // entirely plausible, so the over-cap half alone cannot catch it. The negative is written
     // against the REAL sentence, never a substring that happens to be absent from both.
     const over = render(await filtered("B737-8", "carrier=WN")).container;
@@ -678,7 +678,7 @@ describe("an aircraft type whose every filing was quarantined states absence, no
 });
 
 describe("an aircraft type that filed nothing in the window states absence too", () => {
-  // The MD-80 stopped filing in 2023-04. 39 of this dataset's fact-present types are in that
+  // The MD-80 stopped filing in 2023-04. 43 of this dataset's fact-present types are in that
   // state -- unknowable for a reason quarantine had no part in.
   // MUTANT: seed `sumColumn` at 0 -> three zeroes -> red.
   it("renders the measures as absence while still stating the counts", async () => {
@@ -697,7 +697,7 @@ describe("an aircraft type that filed nothing in the window states absence too",
   });
 
   // The negative, so neither check above can pass against a page that stopped rendering a strip.
-  // The Caravan additionally carries 75 quarantined rows BESIDE stateable traffic -- 13
+  // The Caravan additionally carries 83 quarantined rows BESIDE stateable traffic -- 13
   // carriers' worth -- which is the case that makes the clause's first operand undeletable.
   it("still states real figures where quarantined rows sit beside stateable traffic", async () => {
     const { container } = render(await page("CARAVAN"));

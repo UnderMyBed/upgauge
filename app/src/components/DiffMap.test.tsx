@@ -135,8 +135,8 @@ describe("DiffMap", () => {
   it("labels a lone panel by ITS category, never by its position in the layout", () => {
     // Catches: labelling by index into DIFF_CATEGORIES instead of by each panel's own
     // `category`. On a carrier with all three, index and category AGREE, so the ordering test
-    // above passes under this bug. ZW (Air Wisconsin) is the live shape -- 92 dropped, 0 added,
-    // 0 downgauged -- and 26 of the 66 carriers with any change have at least one empty category.
+    // above passes under this bug. ZW (Air Wisconsin) is the live shape -- 71 dropped, 0 added,
+    // 0 downgauged -- and 30 of the 68 carriers with any change have at least one empty category.
     const { container } = render(<DiffMap diffs={[DROPPED]} quarantinedRoutes={0} carrier="ZW" />);
     expect(panels(container).map((p) => textOf(p, "diff-panel-label"))).toEqual(["Dropped"]);
     expect(ariaLabelsIn(container)[0]).toContain("ZW dropped.");
@@ -213,37 +213,38 @@ describe("DiffMap", () => {
   it("counts the TRUE pre-cap total, not the drawn arcs", () => {
     // Catches: counting `segments.length`. The producer caps at NETWORK_ARC_CAP and returns the
     // pre-cap `category_total`, so a capped panel like OO's added one states that total, not 400.
-    const capped = [diff("added", [seg("ORD", "LAX")], { totalRoutes: 1_624 })];
+    const capped = [diff("added", [seg("ORD", "LAX")], { totalRoutes: 1_616 })];
     const { container } = render(<DiffMap diffs={capped} quarantinedRoutes={0} carrier="OO" />);
-    expect(textOf(panels(container)[0], "diff-panel-count")).toMatch(/^OO added 1,624 route pairs/);
+    expect(textOf(panels(container)[0], "diff-panel-count")).toMatch(/^OO added 1,616 route pairs/);
   });
 
   it("states the carrier-wide quarantine count EXACTLY ONCE", () => {
     // Catches: putting the count on each panel. It is carrier-wide by construction -- a route
     // excluded because the window deciding it was wholly quarantined has no category at all --
-    // so three panels state 8V's same 16 routes three times and a reader sums the small multiple
-    // to 48. An occurrence COUNT, never a presence check: presence is green under that bug.
-    const { container } = render(<DiffMap diffs={DIFFS} quarantinedRoutes={16} carrier="8V" />);
+    // so three panels state 8V's same 22 routes three times and a reader sums the small multiple
+    // to 66. An occurrence COUNT, never a presence check: presence is green under that bug.
+    const { container } = render(<DiffMap diffs={DIFFS} quarantinedRoutes={22} carrier="8V" />);
     const hits = (container.textContent ?? "").match(/are on no panel above/g) ?? [];
     expect(hits).toHaveLength(1);
-    expect(textOf(container, "diff-quarantine")).toMatch(/^16 of 8V’s route pairs are on no panel above/);
+    expect(textOf(container, "diff-quarantine")).toMatch(/^22 of 8V’s route pairs are on no panel above/);
   });
 
   it("gives the quarantine reason this query's exclusion actually has", () => {
     // Catches: reusing #105's sentence. segmentMap.ts's quarantinedNote says "not drawn -- failed
-    // an invariant"; map_carrier_diff.sql measured that ZERO of these 25 have BOTH windows
-    // quarantined and 7 performed real departures in the window that stayed clean. The property
+    // an invariant"; map_carrier_diff.sql measured that ZERO of these 34 have BOTH windows
+    // quarantined and 14 performed real departures in the window that stayed clean. The property
     // they share is narrower: the window that DECIDES the category was wholly quarantined.
-    const { container } = render(<DiffMap diffs={DIFFS} quarantinedRoutes={16} carrier="8V" />);
+    const { container } = render(<DiffMap diffs={DIFFS} quarantinedRoutes={22} carrier="8V" />);
     expect(textOf(container, "diff-quarantine")).toMatch(/window that decides the category was wholly quarantined/);
     expect(textOf(container, "diff-quarantine")).toMatch(/never clamped/);
   });
 
   it("discloses the quarantine count for a carrier with NO panels at all", () => {
-    // Catches: gating the whole section on `panels.length > 0`. F4 (Air Flamenco, 21615) is
-    // exactly this carrier and it is a live page: 3 undrawable carrier-routes and zero drawable
-    // arcs. Gate the section on the panels and the count this field exists to surface is dropped
-    // on the floor -- the "no trace that anything was there" the field exists to prevent.
+    // Catches: gating the whole section on `panels.length > 0`. Undrawable carrier-routes and zero
+    // drawable arcs is a shape the query can return -- no carrier has it on this warehouse, and F4
+    // (3 undrawable, 1 arc) is the nearest. Gate the section on the panels and the count this
+    // field exists to surface is dropped on the floor -- the "no trace that anything was there"
+    // the field exists to prevent.
     const { container } = render(<DiffMap diffs={[]} quarantinedRoutes={3} carrier="F4" />);
     expect(container.querySelector('[data-testid="diff-map"]')).not.toBeNull();
     expect(panels(container)).toHaveLength(0);
@@ -259,14 +260,14 @@ describe("DiffMap", () => {
   });
 
   it("says a dropped pair may still be flown by another carrier", () => {
-    // map_carrier_diff.sql header, point 3 -- 3,770 of 6,260 (60.2%) dropped carrier-routes had a
+    // map_carrier_diff.sql header, point 3 -- 3,909 of 6,732 (58.1%) dropped carrier-routes had a
     // DIFFERENT carrier flying the pair inside the trailing window.
     const { container } = render(<DiffMap diffs={DIFFS} quarantinedRoutes={0} carrier="AS" />);
     expect(container.textContent).toMatch(/another carrier may still be flying it/i);
   });
 
   it("says added is re-entry rather than first appearance", () => {
-    // map_carrier_diff.sql header, point 1 -- 4,549 of 8,129 (56.0%) added carrier-routes had
+    // map_carrier_diff.sql header, point 1 -- 4,560 of 8,115 (56.2%) added carrier-routes had
     // already filed that pair BEFORE the prior window. This query has no lookback past p12.
     const { container } = render(<DiffMap diffs={DIFFS} quarantinedRoutes={0} carrier="AS" />);
     expect(container.textContent).toMatch(/re-entry, not first appearance/i);
@@ -280,7 +281,7 @@ describe("DiffMap", () => {
   });
 
   it("names the downgauged panel's ranking key, on the panel that has one", () => {
-    // map_carrier_diff.sql: "'400 of 584' alone reads as the largest 400 ROUTES, not the largest
+    // map_carrier_diff.sql: "'400 of 589' alone reads as the largest 400 ROUTES, not the largest
     // 400 falls", and renderSegmentMap REFUSES to name a key it was not told -- so naming it is
     // this page's obligation and nowhere else's.
     const { container } = render(<DiffMap diffs={DIFFS} quarantinedRoutes={0} carrier="AS" />);
@@ -430,10 +431,10 @@ describe("DiffMap", () => {
   it("renders SegmentMap's own disclosure notes rather than a hand-rolled sentence", () => {
     // The copy has ONE owner: disclosureNotes(). A hand-rolled "N smaller routes are not drawn"
     // assumes one reason a route is undrawn; there are three, and only one of them is size.
-    const capped = [diff("added", [seg("ORD", "LAX")], { totalRoutes: 1_624 })];
+    const capped = [diff("added", [seg("ORD", "LAX")], { totalRoutes: 1_616 })];
     const { container } = render(<DiffMap diffs={capped} quarantinedRoutes={0} carrier="OO" />);
     const notes = [...container.querySelectorAll('[data-testid="map-notes"] p')].map((p) => p.textContent);
-    expect(notes).toContain("1 of 1,624 routes drawn.");
+    expect(notes).toContain("1 of 1,616 routes drawn.");
     expect(container.textContent).not.toMatch(/smaller/i);
   });
 });

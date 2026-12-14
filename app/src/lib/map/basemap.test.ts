@@ -133,10 +133,7 @@ describe("geometry survives simplification and projection intact", () => {
     // Ground truth, measured directly against the current generated artifact: VA emits
     // TWO closed subpaths (its mainland ring plus its island geometry, e.g. Chincoteague).
     // The mainland ring spans a ~95.4 x 53.8px bounding box (area ~5,133 px^2); the
-    // smaller island ring spans ~5.3 x 13.7px (area ~73 px^2). (#119 shrank the `us` fit by
-    // 1.36%, so these moved -- but the figures they replaced, ~97.7 x 54.6 and ~5,334, were
-    // ALREADY stale before it: the artifact measured 96.7 x 54.6 / 5,280 on the parent commit.
-    // Re-measured here rather than scaled.) A ring collapsed by the
+    // smaller island ring spans ~5.3 x 13.7px (area ~73 px^2). A ring collapsed by the
     // closed-ring RDP bug emits exactly one distinct coordinate pair repeated, so ITS OWN
     // bounding box area is exactly 0 -- regardless of what the other ring in the same
     // feature does, which is why this checks every subpath independently rather than the
@@ -266,7 +263,7 @@ describe("the Pacific panels' committed geometry (#111)", () => {
   // in both dimensions" perfectly. The guard could never have reddened for it.
   //
   // One of the four was ROTA, misidentified in that comment as an uninhabited northern islet.
-  // It is ~19km across, `ROP` files 4,672 seats GUM-ROP and 16,270 SPN-ROP over the trailing
+  // It is ~19km across, `ROP` files 4,112 seats GUM-ROP and 15,614 SPN-ROP over the trailing
   // 12, it has its own page, and it is one of the four airports `PANEL_RECTS.pac` exists to
   // keep 6px apart -- so its destination dot was being drawn on top of a hairline. (Farallon
   // de Pajaros, also named there, is not in the committed file at all; the northernmost ring
@@ -414,8 +411,8 @@ describe("every Pacific-reaching airport lands inside its own inset (#111)", () 
   it("keeps the four Marianas airports mutually distinguishable", () => {
     // A node is r=2 and a label is font-size 9, so anything under ~6px renders as one dot.
     // The binding pair is SPN-TIQ (Saipan and Tinian, 18 km apart, on an undirected route
-    // filing 78,420 seats over the trailing 12 -- `fct_route_month`, because the map draws one
-    // arc per undirected route; the directed `fct_segment_month` halves are 39,908 and 38,512
+    // filing 77,548 seats over the trailing 12 -- `fct_route_month`, because the map draws one
+    // arc per undirected route; the directed `fct_segment_month` halves are 39,397 and 38,151
     // and neither is the arc's own figure), NOT the more obvious GUM-SPN: under the old 100x76 rect
     // with Marianas-only geometry, GUM-SPN measures 25.60px and passes while SPN-TIQ measures
     // 2.21px. A test written against GUM-SPN could not have died for its stated reason.

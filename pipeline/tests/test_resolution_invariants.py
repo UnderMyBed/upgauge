@@ -74,7 +74,7 @@ def test_reverse_lookup_selects_exactly_the_fact_present_current_airports(con):
              (SELECT count(*) FROM reference)
     """).fetchone()
     # Guards the vacuous pass: a predicate that filters EVERYTHING out also has no collisions
-    # and no rows the reference lacks. 1,049 airports carry T-100 Segment traffic in-window.
+    # and no rows the reference lacks. 1,054 airports carry T-100 Segment traffic in-window.
     assert reference_n > 1000
     assert (only_shipped, only_reference) == (0, 0)
 
@@ -144,7 +144,7 @@ def test_no_fact_id_is_missing_from_its_dimension(con):
 
 def test_no_code_collisions_among_in_window_operators(con):
     """M4b will resolve /carrier/DL and /airport/SEA back to an id. carrier_code is reused
-    -- 112 codes map to >1 airline_id across all of dim_carrier -- but ZERO collide among
+    -- 113 codes map to >1 airline_id across all of dim_carrier -- but ZERO collide among
     the 114 carriers that actually operated in-window. This guards that future capability;
     it is NOT a guard on M4a's display path, where id -> code is a function and collisions
     are irrelevant."""
@@ -187,7 +187,7 @@ def test_carrier_reverse_lookup_returns_at_most_one_airline_per_code(con):
 
     dim_carrier has no `is_latest` analogue to lean on (v0 collapses Carrier Decode to one row
     per airline_id), so the fact-presence filter is the ONLY thing making a code a key here.
-    The second half measures that rather than asserting it from memory: unscoped, 112 codes
+    The second half measures that rather than asserting it from memory: unscoped, 113 codes
     map to more than one airline_id."""
     resolved_n, colliding = con.execute(f"""
       WITH shipped AS ({_carrier_lookup_over_every_code()})
@@ -228,13 +228,13 @@ def test_aircraft_reverse_lookup_collides_on_exactly_the_known_CE_180_pair(con):
     """).fetchall()
     assert colliding == [("CE-180", ["030", "031"])]
 
-    # Vacuity guard, and the counterpart to the carrier count above: 112 aircraft types filed
-    # a row over 2015-2026, mapping to 111 distinct short names -- the difference IS CE-180.
+    # Vacuity guard, and the counterpart to the carrier count above: 113 aircraft types filed
+    # a row over 2015-2026, mapping to 112 distinct short names -- the difference IS CE-180.
     resolved_n, distinct_names = con.execute(f"""
       WITH shipped AS ({_aircraft_lookup_over_every_name()})
       SELECT count(*), count(DISTINCT code) FROM shipped
     """).fetchone()
-    assert (resolved_n, distinct_names) == (112, 111)
+    assert (resolved_n, distinct_names) == (113, 112)
 
     without_the_filter = con.execute("""
       SELECT count(*) FROM (
@@ -282,7 +282,7 @@ def test_aircraft_short_names_survive_a_url_path_segment(con):
 
     This is a Task 1 finding recorded where the fix has to live, not a Task 1 fix: the slug
     scheme is the entity page's decision. What this pins is the measurement that decision
-    needs -- replacing `/` and ` ` with `-` is INJECTIVE over the 111 fact-present short names
+    needs -- replacing `/` and ` ` with `-` is INJECTIVE over the 112 fact-present short names
     (0 collisions), so it is a safe scheme, and this test fails the day a BTS refresh makes it
     unsafe. See docs/data/invariants.md § Entity resolution.
 

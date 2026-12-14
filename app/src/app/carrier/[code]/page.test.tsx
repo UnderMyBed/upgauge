@@ -48,6 +48,22 @@ vi.mock("@/lib/db", async (importOriginal) => {
   const { syntheticRunPivot } = await import("@/lib/syntheticPivot.fixture");
   return { ...actual, runPivot: syntheticRunPivot(actual, pivot) };
 });
+
+// THE SECOND CONSTRUCTED SHAPE: a diff with nothing to draw, for a carrier that still has
+// withheld routes to state. No carrier on this warehouse has that shape (all 114 swept), so the
+// seam runs the REAL query at `cap` 0 -- every arc is cut, the anchor row is what comes back, and
+// its carrier-wide count is the carrier's own. `null` is the production call, untouched.
+const diffSeam = vi.hoisted(() => ({ cap: null as null | number }));
+vi.mock("@/lib/map/carrierDiff", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/map/carrierDiff")>();
+  return {
+    ...actual,
+    fetchCarrierDiff: (airlineId: number, asOf: string) =>
+      diffSeam.cap === null
+        ? actual.fetchCarrierDiff(airlineId, asOf)
+        : actual.fetchCarrierDiff(airlineId, asOf, diffSeam.cap),
+  };
+});
 import { describe, expect, it } from "vitest";
 import type { PivotQuery } from "@/lib/pivot/types";
 import { headers } from "next/headers";
@@ -64,26 +80,26 @@ import { fetchCarrierDiff } from "@/lib/map/carrierDiff";
 import { resolveCarrier } from "@/lib/carrier";
 
 /** Every figure asserted below was measured against the built warehouse for
- * op_airline_id 19790 over 2025-07..2026-06 (the trailing 12 months this page shows):
+ * op_airline_id 19790 over 2025-10..2026-09 (the trailing 12 months this page shows):
  *
- *   17 aircraft types · seats 167,574,148 · passengers 139,095,825 · departures 1,025,028
- *   load factor  139,095,825 / 167,574,148 = 83.01%   (mean of the 17 rows: 83.36%)
- *   avg gauge    167,574,148 /   1,025,028 = 163.5    (mean of the 17 rows: 194.6)
+ *   17 aircraft types · seats 167,536,063 · passengers 139,595,895 · departures 1,025,340
+ *   load factor  139,595,895 / 167,536,063 = 83.32%   (mean of the 17 rows: 83.62%)
+ *   avg gauge    167,536,063 /   1,025,340 = 163.4    (mean of the 17 rows: 194.3)
  *
  * The two means are the point. CLAUDE.md calls averaging a derived measure "the #1 bug in
- * every homemade T-100 tool", and both wrong answers are within a plausible range -- 83.36% is
- * not obviously wrong next to 83.01%. Asserting the exact figure is what tells them apart;
- * asserting "a percentage renders" would not. The gauge pair (163.5 vs 194.6) is the same test
+ * every homemade T-100 tool", and both wrong answers are within a plausible range -- 83.62% is
+ * not obviously wrong next to 83.32%. Asserting the exact figure is what tells them apart;
+ * asserting "a percentage renders" would not. The gauge pair (163.4 vs 194.3) is the same test
  * with a much wider gap, so a rounding change cannot make it accidentally pass. */
 const DL = {
   id: 19790,
   name: "Delta Air Lines Inc.",
   types: 17,
-  seats: "167,574,148",
-  passengers: "139,095,825",
-  departures: "1,025,028",
-  loadFactor: "83.01%",
-  avgGauge: "163.5",
+  seats: "167,536,063",
+  passengers: "139,595,895",
+  departures: "1,025,340",
+  loadFactor: "83.32%",
+  avgGauge: "163.4",
 } as const;
 
 /** `permanentRedirect`/`notFound` throw rather than return -- same helper, same reasoning, as
@@ -153,8 +169,8 @@ describe("/carrier/<code>", () => {
     expect(stats).toContain(DL.avgGauge);
     // The wrong answers, named explicitly. A mean-of-rows implementation renders these
     // instead, and both look entirely reasonable on screen.
-    expect(stats).not.toContain("83.36%");
-    expect(stats).not.toContain("194.6");
+    expect(stats).not.toContain("83.62%");
+    expect(stats).not.toContain("194.3");
   });
 
   it("shows the additive totals and the type count", async () => {
@@ -269,8 +285,8 @@ describe("/carrier/<code> aircraft-mix chart", () => {
 });
 
 // Virgin America: airline_id 21171, 4,275 filed rows over 2015-01..2018-03 and nothing since
-// (measured). 45 of this database's 114 fact-present `airline_id`s last filed before the current
-// trailing-12 window -- 39%, so a resolvable carrier with an empty table is a normal case here,
+// (measured). 46 of this database's 114 fact-present `airline_id`s last filed before the current
+// trailing-12 window -- 40%, so a resolvable carrier with an empty table is a normal case here,
 // not an oddity, and the chart is the only panel with anything in it.
 describe("/carrier/<code> with nothing in the trailing 12 months", () => {
   it("states the finding in words and offers the widened window", async () => {
@@ -302,7 +318,7 @@ describe("/carrier/<code> with nothing in the trailing 12 months", () => {
 
   it("still states both caveats when there is no table to qualify", async () => {
     // The claims are about the SUBJECT, not about the rows: a page that only rendered them
-    // alongside a populated table would drop them on 39% of carriers.
+    // alongside a populated table would drop them on 40% of carriers.
     const { container } = render(await CarrierPage({ params: Promise.resolve({ code: "VX" }) }));
     const text = content(container);
     expect(text).toMatch(/no marketing-carrier field/i);
@@ -315,7 +331,7 @@ describe("/carrier/<code> with nothing in the trailing 12 months", () => {
     // beside it were live values. A dormant carrier renders no main table (`isEmpty`) and
     // neither ranked table (`hasRoutes`/`hasOrigins` both false), so there is no rank column on
     // the page at all -- and the rail still said "in the rank column: below the floor, so not
-    // ranked". 45 of the 114 carrier pages file nothing in the trailing 12.
+    // ranked". 46 of the 114 carrier pages file nothing in the trailing 12.
     //
     // MUTANT: `ranked` back to a literal -> red here, and the SEA control below stays green.
     // The control is the half that keeps this honest: the rail IS mounted and does carry its
@@ -447,7 +463,7 @@ describe("/carrier/<code> Open Graph metadata (M9 Task 6b)", () => {
 });
 
 // `truncated` and its disclosure are reachable only when a carrier's type count hits the
-// limit. The busiest carrier operates 18 types in the trailing 12 months and 23 all-time
+// limit. The widest fleet is 19 types in the trailing 12 months (UA) and 23 all-time (DL)
 // (measured), nowhere near CARRIER_TYPE_LIMIT, so -- exactly as on /route -- the branch is
 // driven through the exported `CarrierView` with a smaller limit against real rows, never a
 // mock.
@@ -459,7 +475,7 @@ describe("/carrier/<code> Open Graph metadata (M9 Task 6b)", () => {
 // (M7 Task 2's `for_grouping` guard rejects it as a grouping dimension, the same way it would
 // double-count a segment row into both its origin's and its dest's group). An "airports served"
 // heading over an origin-only query is a quiet false claim, the same shape as /airport reading
-// 26,695,264 seats instead of 53,343,024 when it dropped a union term.
+// 26,749,602 seats instead of 53,453,605 when it dropped a union term.
 describe("/carrier/<code> Top-N tables", () => {
   it("labels the airports table 'origin', because either-endpoint is not what it queries", async () => {
     const { container } = render(await CarrierPage({ params: Promise.resolve({ code: "DL" }) }));
@@ -708,7 +724,7 @@ describe("/carrier/<code> diff map (#110)", () => {
   }
 
   it("renders all three panels, in order, on a carrier that has all three", async () => {
-    // AS: 212 added, 144 dropped, 139 downgauged, every panel UNDER the cap
+    // AS: 224 added, 157 dropped, 143 downgauged, every panel UNDER the cap
     // (map_carrier_diff.sql's per-carrier table), so nothing here is masked by truncation.
     const { container } = render(await CarrierPage({ params: Promise.resolve({ code: "AS" }) }));
     const labels = diffPanels(container).map(
@@ -732,10 +748,10 @@ describe("/carrier/<code> diff map (#110)", () => {
   });
 
   it("labels a single-category carrier by ITS category, not by panel index", async () => {
-    // ZW (Air Wisconsin): 86 dropped, 0 added, 0 downgauged. A component that labelled panels by
+    // ZW (Air Wisconsin): 71 dropped, 0 added, 0 downgauged. A component that labelled panels by
     // POSITION in DIFF_CATEGORIES rather than by each panel's own `category` calls this one
     // "Added" -- and on AS, where all three are present, index and category agree, so the test
-    // above cannot fail that way. 24 of the 66 carriers with any change have an empty category.
+    // above cannot fail that way. 30 of the 68 carriers with any change have an empty category.
     const { container } = render(await CarrierPage({ params: Promise.resolve({ code: "ZW" }) }));
     const panels = diffPanels(container);
     expect(panels).toHaveLength(1);
@@ -746,15 +762,32 @@ describe("/carrier/<code> diff map (#110)", () => {
   });
 
   it("states the carrier-wide quarantine count on a carrier with NO drawable arc", async () => {
-    // F4 (Air Flamenco, 21615) is the one carrier of 114 in this state: 3 undrawable
-    // carrier-routes, zero arcs. `panels` is empty and `quarantinedRoutes` is not, so a section
-    // gated on the panels drops the count entirely -- the "no trace that anything was there"
-    // this field exists to prevent, on a page that is live in the sitemap.
-    const { container } = render(await CarrierPage({ params: Promise.resolve({ code: "F4" }) }));
-    expect(diffPanels(container)).toHaveLength(0);
-    expect(
-      container.querySelector('[data-testid="diff-quarantine"]')?.textContent,
-    ).toMatch(/^3 of F4’s route pairs are on no panel above/);
+    // `panels` is empty and `quarantinedRoutes` is not, so a section gated on the panels drops the
+    // count entirely -- the "no trace that anything was there" this field exists to prevent.
+    // `diffSeam` above is why this is constructed rather than borrowed.
+    //
+    // The count is read from the producer at its production cap, where 8V has all three panels:
+    // the sentence must be the same whether or not anything was drawn beside it.
+    //
+    // MUTANT: gate DiffMap's section on `ordered.length === 0` alone -> no sentence -> red.
+    // MUTANT: pass `quarantinedRoutes={0}` at this page's `<DiffMap>` -> red.
+    const r = await resolveCarrier("8V");
+    if (r.kind !== "ok") throw new Error("expected 8V to resolve for this fixture");
+    const { quarantinedRoutes, panels } = await fetchCarrierDiff(r.carrier.id, await dataAsOf());
+    expect(quarantinedRoutes).toBeGreaterThan(1);
+    expect(panels).toHaveLength(3);
+
+    diffSeam.cap = 0;
+    try {
+      const { container } = render(await CarrierPage({ params: Promise.resolve({ code: "8V" }) }));
+      expect(diffPanels(container)).toHaveLength(0);
+      const note = container.querySelector('[data-testid="diff-quarantine"]')?.textContent ?? "";
+      expect(note.startsWith(`${quarantinedRoutes} of 8V’s route pairs are on no panel above`)).toBe(
+        true,
+      );
+    } finally {
+      diffSeam.cap = null;
+    }
   });
 
   it("renders THIS carrier's diff, not some other carrier's", async () => {
@@ -780,7 +813,7 @@ describe("/carrier/<code> diff map (#110)", () => {
       expected.panels.map((d) => ({ category: d.category, total: d.map.totalRoutes })),
     );
     // The fixture only bites if the categories actually carry different totals -- otherwise a
-    // wrong-carrier id could coincide. AS's three are 212 / 144 / 139 on the 2026-06 warehouse.
+    // wrong-carrier id could coincide. AS's three are 224 / 157 / 143 on the 2026-09 warehouse.
     expect(new Set(rendered.map((x) => x.total)).size).toBe(rendered.length);
   });
 
@@ -810,8 +843,8 @@ describe("/carrier/<code> diff map (#110)", () => {
 // three tables below left all 1,483 tests green before these existed.
 //
 // /carrier is where the change has its largest measured effect: across the trailing 12 months,
-// its Top routes table renders 297 below-floor rows over 32 of 69 active carriers, and Top origins
-// 241 over 35.
+// its Top routes table renders 294 below-floor rows over 32 of 68 active carriers, and Top origins
+// 239 over 33.
 //
 // WHAT MAKES A FIXTURE HERE DISCRIMINATING: in the pivot's own order, a SCORED row appears
 // after a below-floor one. Only then do the measure order and the partitioned order differ, and
@@ -826,20 +859,20 @@ describe("/carrier/<code> diff map (#110)", () => {
 // proxy the buggy case also satisfies is this project's signature failure, recorded here because
 // the proxy is the seductive part, not the conclusion.
 //
-// Re-swept over all 114 fact-present carriers and 110 aircraft short names, through the real
-// queries and their real limits, with the correct predicate:
+// Swept over all 114 fact-present carriers and 111 unambiguous aircraft short names, through the
+// real queries and their real limits, with the correct predicate:
 //
-//     CARRIER-TYPETABLE       23 below-floor rows over 16 pages -- 0 disagreements
-//     CARRIER-TOPROUTES      297 below-floor rows over 32 pages -- 9 (4W, 5V, 6F, 7S, 8V, AN, F4, M5, SY)
-//     CARRIER-TOPORIGINS     241 below-floor rows over 35 pages -- 6 (6F, AN, F4, KG, RVQ, XP)
-//     AIRCRAFT-CARRIERTABLE   22 below-floor rows over 14 pages -- 1 (CE-206/7)
+//     CARRIER-TYPETABLE       25 below-floor rows over 17 pages -- 1 (UA)
+//     CARRIER-TOPROUTES      294 below-floor rows over 32 pages -- 8 (6F, 7S, 8V, AN, M5, SY, VC, X4)
+//     CARRIER-TOPORIGINS     239 below-floor rows over 33 pages -- 5 (6F, 8V, AN, RVQ, X5)
+//     AIRCRAFT-CARRIERTABLE   24 below-floor rows over 14 pages -- 1 (CE-206/7)
 //
-// So both Top-N tables ARE testable behaviourally, and both are tested below, each on a carrier
-// that disagrees for a DIFFERENT reason. AIRCRAFT-CARRIERTABLE now has exactly one discriminating
-// page too (CE-206/7) -- noted, not built into a fourth fixture below, because one page is a thin
-// instrument to invent a second time. Only the aircraft-type table here has no discriminating page
-// anywhere in the warehouse; it is pinned on
-// the prop instead, in app/floorPartition.callsites.test.tsx, which states why.
+// So both Top-N tables ARE testable behaviourally, and both are tested below, each on a
+// disagreement with a DIFFERENT cause. The NULL cause occurs live on one page, X4's Top routes
+// (BFI-RDM, one filing, quarantined), and on no Top origins table -- which is why that fixture is
+// constructed. The aircraft-type table and /aircraft's carrier table have one discriminating page
+// apiece, too thin an instrument to rest a call site on (UA's turns on a type with one month
+// flown), so both are pinned on the prop instead, in app/floorPartition.callsites.test.tsx.
 describe("/carrier/<code> sorts below-floor rows last", () => {
   /** One table's rendered rows: the below-floor flag, and seats as the page PRINTED them --
    * `null` where the cell is the absence marker, which is a different finding from 0 and is the
@@ -865,10 +898,52 @@ describe("/carrier/<code> sorts below-floor rows last", () => {
     expect(flags.slice(first).includes(false)).toBe(false);
   }
 
+  /** The Top origins pivot's answer for a carrier with all three kinds of row. The discriminator
+   * is the query's only dimension: no other pivot on this page groups by `origin_airport_id`. */
+  function nullSeatsOrigins(q: PivotQuery): Record<string, unknown>[] | null {
+    if (q.dimensions.length !== 1 || q.dimensions[0] !== "origin_airport_id") return null;
+    const flown = (id: number, seats: number, departures: number) => ({
+      origin_airport_id: id,
+      seats,
+      departures_performed: departures,
+      load_factor: 0.5,
+      avg_gauge: seats / departures,
+      quarantined_rows: 0,
+      quarantine_reasons: null,
+      active_months: 10,
+    });
+    // Filed a schedule, performed nothing: a stated 0, and below the floor.
+    const neverFlew = (id: number) => ({
+      ...flown(id, 0, 1),
+      departures_performed: 0,
+      load_factor: null,
+      avg_gauge: null,
+      active_months: 0,
+    });
+    // Every filing quarantined: every sum NULL, so no claim about the floor either way.
+    const unknowable = (id: number) => ({
+      ...neverFlew(id),
+      seats: null,
+      departures_performed: null,
+      quarantined_rows: 1,
+      quarantine_reasons: "zero_seats",
+    });
+    return [
+      flown(11126, 10009, 1222), // CPX
+      flown(14819, 7888, 980), // SIG
+      flown(12553, 6584, 809), // JRV
+      neverFlew(14843), // SJU
+      neverFlew(15626), // VQS
+      unknowable(15024), // STT
+      unknowable(15027), // STX
+    ];
+  }
+
   it("sorts the Top routes table's below-floor rows last, and withholds their rank", async () => {
-    // 2O: 25 rows, 2 below floor, disagreeing the ORDINARY way -- a below-floor row (179 seats,
-    // 28 departures) out-seats three scored ones (176, 169, 168), so the measure sort puts it at
-    // 21 of 25 and the partition has to move it.
+    // M5: 25 rows, 10 below floor, disagreeing the ORDINARY way -- a below-floor route (LKE-DHB,
+    // 1,949 seats on 246 departures across 9 months -- 27.3 a month) out-seats a scored one
+    // (LKE-RSJ, 1,310 seats on 157 departures across 5 months -- 31.4 a month), so the measure
+    // sort puts the first below-floor row at 15 of 25 and the partition has to move it.
     //
     // NOT 4W, AND THE REASON IS THE SHARPEST TRAP THIS UNIT TURNED UP.
     //
@@ -888,20 +963,13 @@ describe("/carrier/<code> sorts below-floor rows last", () => {
     // property, that the fixture can distinguish correct from buggy ON THAT PROPERTY -- which is
     // what the fixture guard below does, and why it is a separate assertion rather than a
     // comment.
-    // THE FIXTURE MOVED FROM 2O TO M5 (#134), and the guard above is what moved it. Under the
-    // monthly floor 2O's Top routes goes to 20 below-floor rows of 25, and no below-floor row
-    // out-seats a scored one any more -- the orderings agree, so the order half would have been
-    // exactly the half-disguised vacuum this comment was written about. M5 keeps the
-    // disagreement: 25 rows, 7 below floor, the first of them at index 14 in the measure order,
-    // and a below-floor route (1,755 seats on 217 departures across 9 months -- 24.1 a month)
-    // out-seating a scored one (1,277 seats, 158 departures across 5 months -- 31.6 a month).
     //
     // MUTANT: `partition={false}` at the Top routes DataTable -> red here.
     const { container } = render(await CarrierPage({ params: Promise.resolve({ code: "M5" }) }));
     const rows = rowsOf(container, 1);
     expectContiguousSuffix(rows.map((r) => r.belowFloor));
     // THE FIXTURE GUARD: a below-floor row really does out-seat a scored one here, so the two
-    // orderings genuinely disagree. Red -- not quietly vacuous -- if a refresh moves 2O.
+    // orderings genuinely disagree. Red -- not quietly vacuous -- if a refresh moves M5.
     const seatsOf = (below: boolean) =>
       rows.filter((r) => r.belowFloor === below && r.seats !== null).map((r) => r.seats as number);
     expect(Math.max(...seatsOf(true))).toBeGreaterThan(Math.min(...seatsOf(false)));
@@ -916,18 +984,28 @@ describe("/carrier/<code> sorts below-floor rows last", () => {
   });
 
   it("sorts the Top origins table's below-floor rows past a scored row with no stated seats", async () => {
-    // THE TEST A COMMENT IN THIS FILE PREVIOUSLY SAID COULD NOT BE WRITTEN. F4's Top origins is
     // 7 rows: three scored, then two below floor holding a stated 0, then two scored whose seats
     // are NULL because every filing in the window was quarantined. `seats DESC` is NULLS LAST, so
     // 0 sorts ABOVE NULL and the sparse rows land at 4 and 5 of 7 -- the orderings disagree
     // without any below-floor row out-seating anything.
+    //
+    // THE ROWS ARE CONSTRUCTED, in the order the pivot's sort gives them: no carrier's Top origins
+    // has this shape on this warehouse. Only the origins pivot is answered; the hit count says so.
     // MUTANT: `partition={false}` at the Top origins DataTable -> red here.
-    const { container } = render(await CarrierPage({ params: Promise.resolve({ code: "F4" }) }));
+    pivot.answer = nullSeatsOrigins;
+    pivot.hits = 0;
+    let container: HTMLElement;
+    try {
+      ({ container } = render(await CarrierPage({ params: Promise.resolve({ code: "F4" }) })));
+      expect(pivot.hits).toBe(1);
+    } finally {
+      pivot.answer = null;
+    }
     const rows = rowsOf(container, 2);
     expectContiguousSuffix(rows.map((r) => r.belowFloor));
     // THE FIXTURE GUARD, stated as the mechanism rather than as a restatement: a below-floor row
     // with a stated seat count, and a scored row with none. That pair is exactly what NULLS LAST
-    // interleaves, so if a refresh ends it this goes red instead of turning vacuous.
+    // interleaves, so a fixture that loses either half goes red instead of turning vacuous.
     expect(rows.some((r) => r.belowFloor && r.seats !== null)).toBe(true);
     expect(rows.some((r) => !r.belowFloor && r.seats === null)).toBe(true);
   });
@@ -946,7 +1024,7 @@ function statStrip(container: HTMLElement): string[] {
 }
 
 describe("a carrier that filed nothing in the window states absence, not zero", () => {
-  // VX has been dormant since 2018-03. 45 `airline_id`s are, and every one has a `dim_carrier`
+  // VX has been dormant since 2018-03. 46 `airline_id`s are, and every one has a `dim_carrier`
   // row and therefore a page. The fact table's NULL `op_airline_id` group is not a carrier and is
   // not in that count.
   // MUTANT: seed `sumColumn` at 0 -> `["0", "0", "—", "—", "0", "0", "0"]` -> red.
@@ -967,8 +1045,8 @@ describe("a carrier that filed nothing in the window states absence, not zero", 
     expect(feet).toContain("never averaged");
   });
 
-  // QUARANTINE BESIDE REAL TRAFFIC, at this dataset's extreme: Wright Air Service filed 115
-  // quarantined rows in this window AND stateable traffic on 3 aircraft types. Its figures are
+  // QUARANTINE BESIDE REAL TRAFFIC, at this dataset's extreme: Wright Air Service filed 123
+  // quarantined rows in this window AND stateable traffic on 4 aircraft types. Its figures are
   // honest, its ordinary clause is the true one, and without this the check_nots above could
   // pass against a page that had stopped rendering a strip.
   // MUTANT: key the clause on `quarantinedRowsOnPage > 0` -> the wholly-quarantined sentence
@@ -977,9 +1055,9 @@ describe("a carrier that filed nothing in the window states absence, not zero", 
     const { container } = render(await CarrierPage({ params: Promise.resolve({ code: "8V" }) }));
     const strip = statStrip(container);
     expect(strip.slice(0, 5)).not.toContain("—");
-    expect(strip[5]).toBe("3");
+    expect(strip[5]).toBe("4");
     const feet = [...container.querySelectorAll(".foot")].map((n) => n.textContent ?? "").join(" ");
-    expect(feet).toContain("115 quarantined rows excluded from these totals");
+    expect(feet).toContain("123 quarantined rows excluded from these totals");
     expect(feet).not.toContain("is quarantined");
   });
 });
@@ -999,7 +1077,7 @@ describe("the foot's quarantine clause comes from the shared rule, with this pag
     expect(arg.subject).toBe("by 8V");
     // /carrier's entity count is aircraft types, not carriers -- the one page where it differs.
     expect(arg.counts).toBe("The aircraft-type count is");
-    expect(arg.quarantinedRows).toBe(115);
+    expect(arg.quarantinedRows).toBe(123);
     expect(arg.seatsAreNull).toBe(false);
   });
 });
@@ -1083,7 +1161,7 @@ async function quarantinedNetworkView() {
   pivot.answer = whollyQuarantinedNetwork;
   pivot.hits = 0;
   try {
-    const view = await filteredCarrier("F4", "type=ISLANDER");
+    const view = await filteredCarrier("4B", "type=PC-12");
     expect(pivot.hits).toBe(1);
     return view;
   } finally {
@@ -1094,12 +1172,13 @@ async function quarantinedNetworkView() {
 describe("/carrier/<code>: the legend rail's arc group follows the ARCS (#123)", () => {
   // EVERY ROW IN THAT GROUP DESCRIBES AN ARC -- width by seats, dashed below the load-factor
   // floor, dotted-muted below the departure floor, and why a cross-panel arc is a straight line.
-  // A map can render with none of them, so "a map was drawn" is the wrong gate: `fetchCarrierTypeNetwork` deliberately returns a map with ZERO
-  // segments when every route of a pair is quarantined, so its disclosure reaches the reader --
-  // `F4 x SHORT360` is that view, pinned at the producer by `carrierTypeNetwork.test.ts`.
+  // A map can render with none of them, so "a map was drawn" is the wrong gate:
+  // `fetchCarrierTypeNetwork` deliberately returns a map with ZERO segments when every route of a
+  // pair is quarantined, so its disclosure reaches the reader -- `F4 x SHORT360` over
+  // 2025-06..2026-05 is that view, pinned at the producer by `carrierTypeNetwork.test.ts`.
   //
   // THE ROWS ARE THE FIXTURE, NOT THE (CARRIER, TYPE) PAIR, and the subject is deliberately the
-  // SAME `F4` x `ISLANDER` the third test below draws three arcs on: the two differ in nothing
+  // SAME `4B` x `PC-12` the third test below draws an arc on: the two differ in nothing
   // but whether the pairs are quarantined, so neither can pass for a reason the other shares.
   //
   // Asserted as an ABSENCE, because the presence form passes under the bug. And per CALL SITE:
@@ -1117,7 +1196,7 @@ describe("/carrier/<code>: the legend rail's arc group follows the ARCS (#123)",
     expect(rail.textContent).toContain("Gauge rail");
     // WHICH DISJUNCT IS FALSE, named rather than left to the polyline count: `arcsDrawn` here is
     // `typeMap draws || any diff panel draws`, and this fixture has to have BOTH halves false
-    // for the absence above to be the type map's doing. F4 has no diff panel at all (the third
+    // for the absence above to be the type map's doing. 4B has no diff panel at all (the third
     // test below varies exactly that axis), so the second half cannot be what refuses it.
     expect(container.querySelectorAll('[data-testid="diff-panel"]').length).toBe(0);
   });
@@ -1131,21 +1210,23 @@ describe("/carrier/<code>: the legend rail's arc group follows the ARCS (#123)",
   it("DOES render it when only the TYPE MAP draws, and the diff map has no panel", async () => {
     // WHICH HALF OF THE DISJUNCTION REFUSES THIS FIXTURE. `arcsDrawn` on this page is
     // `typeMap draws || any diff panel draws`, and every other fixture here sits where the
-    // first half cannot be the reason: the constructed wholly-quarantined `F4 x ISLANDER`
+    // first half cannot be the reason: the constructed wholly-quarantined `4B x PC-12`
     // above has BOTH halves false, and an unfiltered `DL` has `typeMap === null`, so only the
     // diff half can ever be true. Delete the type-map disjunct entirely and all of them stay
     // green -- the guard is deletable, which is CLAUDE.md's "assert WHICH check refuses a
     // fixture, not that something did".
     //
     // WHAT THIS FIXTURE VARIES: a carrier with ZERO diff panels whose filtered type map
-    // nonetheless draws real arcs -- the one combination that isolates the first disjunct. F4
-    // has no diff panel at all (measured), and `F4 x ISLANDER` draws 3 polylines. Seven
-    // fact-present carriers have no diff panel and eight (carrier, type) views on them draw from
-    // the type map alone, so this is a served shape, not a constructed one.
+    // nonetheless draws real arcs -- the one combination that isolates the first disjunct. 4B
+    // (Boutique Air) flew BOS-MSS and PDT-PDX in both windows at 8.0 seats per departure in every
+    // month, so it neither added, dropped nor downgauged a pair, and `4B x PC-12` draws PDT-PDX.
+    // Four carriers file in the trailing 12 with no diff panel (1QQ, 3AQ, 4B, WST) and five
+    // (carrier, type) views on them draw from the type map alone, so this is a served shape, not
+    // a constructed one.
     //
     // Mutant: drop `typeMap !== null && segmentArcsDrawn(typeMap)` from `arcsDrawn` and this
     // goes red -- a page full of arcs with no group explaining them, #123's defect inverted.
-    const { container } = render(await filteredCarrier("F4", "type=ISLANDER"));
+    const { container } = render(await filteredCarrier("4B", "type=PC-12"));
     expect(container.querySelectorAll('[data-testid="diff-panel"]').length).toBe(0);
     expect(container.querySelectorAll("polyline").length).toBeGreaterThan(0);
     expect(container.querySelector("aside.legend")!.textContent).toContain("Arc rendering");

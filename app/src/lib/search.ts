@@ -49,10 +49,10 @@ export type SearchResult =
   | { kind: "none"; query: string };
 
 /** How many matches a substring search discloses before the page has to say "showing the
- * first N of M". Measured against the built database: 'air' alone returns 423 of the 1,271
+ * first N of M". Measured against the built database: 'air' alone returns 424 of the 1,281
  * fact-present rows across all three tables (docs/product/features.md's own worked example,
  * 'Alaska', returns 8; 'Portland' returns 4) -- so this is not a limit real named queries hit,
- * it exists for the pathological single-letter case ('a' returns 1,182). Exported so
+ * it exists for the pathological single-letter case ('a' returns 1,191). Exported so
  * search/page.tsx renders and discloses the identical number this file used to set
  * `truncated`. */
 export const SEARCH_RESULT_CAP = 50;
@@ -209,7 +209,7 @@ export function rankByStartsWith(rows: NameMatchRow[], q: string): NameMatchRow[
 const KIND_OF: Record<string, SearchHit["kind"]> = { airport: "airport", carrier: "carrier", aircraft: "aircraft" };
 
 /** `search_by_name.sql`'s aircraft arm returns `dim_aircraft_type.short_name` RAW -- 15 of
- * 112 fact-present short names carry a `/` or a space ('A320-1/2', 'MAX 8'), so the code and
+ * 113 fact-present short names carry a `/` or a space ('A320-1/2', 'MAX 8'), so the code and
  * href built from a substring hit must go through the same `slugFor()` transform
  * `aircraftExactHits` (above) and `entityLink.ts`'s `entityHref` already apply, or the link is
  * a non-canonical, likely-broken URL (`/aircraft/A320-1%2F2` instead of `/aircraft/A320-1-2`)

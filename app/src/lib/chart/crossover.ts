@@ -31,9 +31,9 @@ type Leader = { code: string; label: string; seats: number | null };
  * the #1 type by seats in a year differs from the previous LED year's -- and the POPULATION is
  * the routes that reach it. `prepareMixPlot` returns early on `!mixChartDraws(rows)`, so a
  * route whose chart does not draw never calls this at all, and sizing the null branch against
- * all 22,635 routes understates it by more than half. Measured on the built database over the
- * full window, of the 16,345 routes whose chart draws,
- * 12,193 carry an annotation and 4,152 (25.4%) do not
+ * all 22,947 routes understates it by more than half. Measured on the built database over the
+ * full window, of the 16,593 routes whose chart draws,
+ * 12,384 carry an annotation and 4,209 (25.4%) do not
  * -- JFK-LAX among them: the A321nXLR leads that route every year 2015-2026, even as its
  * share of the route's seats falls, which is a real upgauge story but not a crossover. This
  * function must never manufacture an annotation, and must never fall back to naming the
@@ -108,9 +108,9 @@ function leadersByYear(rows: readonly CrossoverRow[]): [string, Leader][] {
  * to naming the crossover from the years that CAN be ranked rather than to no annotation at all.
  * MEASURED AT YEAR x TYPE GRAIN, which is the grain this function refuses at: a type's WHOLE-YEAR
  * total must be null, i.e. every cell it filed that year was quarantined. That is a strictly
- * smaller set than "pairs carrying an unstateable cell" (778 cells / 305 pairs), and quoting the
- * cell figure here would be measuring a different question -- the refusal fires on **215 pairs
- * across 273 pair-years** of 23,167.
+ * smaller set than "pairs carrying an unstateable cell" (806 cells / 308 pairs), and quoting the
+ * cell figure here would be measuring a different question -- the refusal fires on **221 pairs
+ * across 285 pair-years** of 23,483.
  *
  * WHAT A READER ACTUALLY SEES CHANGE is smaller again, because most refused years were never the
  * year the annotation named: the rendered annotation differs on **18 pairs** -- 6 lose it, 12

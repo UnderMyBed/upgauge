@@ -9,35 +9,29 @@
 // non-/airport partitioned sites left all 1,483 tests green.
 //
 // A behavioural row-order test is the better instrument WHERE ONE CAN BE WRITTEN, and on two
-// call sites one cannot. It can only distinguish partitioned from unpartitioned where the two
-// orderings disagree -- where, in the pivot's own order, a SCORED row appears after a below-floor
-// one. Re-swept over all 114 fact-present carriers and 110 aircraft short names through the real
-// queries and limits:
+// call sites exactly one page in the warehouse lets it be. It can only distinguish partitioned
+// from unpartitioned where the two orderings disagree -- where, in the pivot's own order, a
+// SCORED row appears after a below-floor one. Swept over all 114 fact-present carriers and 111
+// unambiguous aircraft short names through the real queries and limits:
 //
-//     CARRIER-TYPETABLE       23 below-floor rows over 16 pages --  0 disagreements
-//     CARRIER-TOPROUTES      297 below-floor rows over 32 pages --  9
-//     CARRIER-TOPORIGINS     241 below-floor rows over 35 pages --  6
-//     AIRCRAFT-CARRIERTABLE   22 below-floor rows over 14 pages --  1
+//     CARRIER-TYPETABLE       25 below-floor rows over 17 pages --  1 disagreement (UA)
+//     CARRIER-TOPROUTES      294 below-floor rows over 32 pages --  8
+//     CARRIER-TOPORIGINS     239 below-floor rows over 33 pages --  5
+//     AIRCRAFT-CARRIERTABLE   24 below-floor rows over 14 pages --  1 disagreement (CE-206/7)
 //
-// RE-SWEPT UNDER THE MONTHLY FLOOR (#134), not carried forward -- the same four call sites read
-// 6/4, 141/24, 85/22 and 6/6 while the floor was a raw twelve-month departure sum. Two things
-// moved with the counts. The behavioural row-order fixtures CHANGED, because the old ones
-// stopped discriminating: /route from MKE-ORD to CLT-ORD, Top routes from 2O to M5. Each
-// fixture guard went red rather than going quietly vacuous, which is what those guards are for.
-// And AIRCRAFT-CARRIERTABLE now has one page where the orderings disagree, so a behavioural
-// test is writable there for the first time -- noted, not built: the call-site pin below
-// already covers it, and one page is a thin instrument to invent a second time.
+// One page is a thin instrument -- UA's disagreement turns on a type with a single month flown --
+// so no behavioural test is built on either singleton: the call-site pin below covers both.
 //
 // So /airport, /route and BOTH of /carrier's Top-N tables carry row-order tests, and only the
 // aircraft-type table and /aircraft's carrier table rest on this file alone.
 //
 // AN EARLIER REVISION OF THIS COMMENT CLAIMED Top origins was untestable too, and deleted a test
 // on that basis. The claim came from a proxy -- "some below-floor row out-seats some scored one"
-// -- which cannot see the case that actually occurs on `/carrier/F4`: `seats DESC` is NULLS LAST,
-// so a scored row whose seats are NULL (every filing quarantined) sorts BELOW a below-floor row
-// holding a stated 0. Zero does not out-seat NULL and the orderings disagree anyway. Asserting
-// through a proxy that the buggy case also satisfies is this project's signature failure; it is
-// written here rather than quietly corrected because the proxy is what was seductive.
+// -- which cannot see the case `/carrier`'s own Top-origins fixture constructs: `seats DESC` is
+// NULLS LAST, so a scored row whose seats are NULL (every filing quarantined) sorts BELOW a
+// below-floor row holding a stated 0. Zero does not out-seat NULL and the orderings disagree
+// anyway. Asserting through a proxy that the buggy case also satisfies is this project's
+// signature failure; it is written here rather than quietly corrected because the proxy is what was seductive.
 //
 // So those call sites are pinned on the PROP instead: render the real page and read back what it
 // actually handed the component. This is a pinned CALL SITE, not a pinned function -- it invokes
@@ -137,9 +131,9 @@ describe("every DataTable call site declares the floor partition it means", () =
   });
 
   it("/aircraft takes the partition", async () => {
-    // MUTANT: `partition={false}` at aircraft/[name]/page.tsx's DataTable -> red here. No
-    // row-order test can catch it: on every one of the 110 aircraft short names the two orderings
-    // agree, so this file is the only thing standing under this call site.
+    // MUTANT: `partition={false}` at aircraft/[name]/page.tsx's DataTable -> red here. The two
+    // orderings agree on every aircraft short name but CE-206/7 and no row-order test is built on
+    // it, so this file is the only thing standing under this call site.
     const ps = await partitionsOf(() => aircraft("AS350-B2"));
     expect(ps.length).toBeGreaterThan(0);
     expect(ps.every(partitioned)).toBe(true);
@@ -151,8 +145,8 @@ describe("every DataTable call site declares the floor partition it means", () =
     // call site with its ungated twin one file over, inside one commit.
     //
     // MUTANT: `partition={false}` at ANY of the three -> red here. Both Top-N tables also carry
-    // a row-order test of their own (carrier/[code]/page.test.tsx, on 2O and F4); the
-    // aircraft-type table has no discriminating page in the warehouse and rests on this.
+    // a row-order test of their own (carrier/[code]/page.test.tsx, on M5 and on constructed
+    // rows); the aircraft-type table has one discriminating page (UA) and rests on this.
     const ps = await partitionsOf(() => carrier("4W"));
     expect(ps.length).toBe(3);
     expect(ps.every(partitioned)).toBe(true);

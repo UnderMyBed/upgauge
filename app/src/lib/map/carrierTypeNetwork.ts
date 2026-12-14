@@ -59,7 +59,7 @@ export interface DrawableView {
    * a measure. Gating on `sameAirportSeats === 0` instead would be correct only by way of an
    * invariant in another file -- `normalize_t100_segment.sql:81` quarantines
    * `seats = 0 AND departures_performed > 0`, so a group clearing the floor always has seats
-   * (verified across the whole dataset: 129,502 groups, zero with departures and no seats).
+   * (verified across the whole dataset: 132,039 groups, zero with departures and no seats).
    * Should that quarantine rule ever narrow, a same-airport-only view that flew with zero filed
    * seats would return no map at all -- this category's version of the bug `quarantinedRoutes`
    * exists to prevent. A count costs one integer and depends on nothing outside this file. */
@@ -77,9 +77,9 @@ export interface DrawableView {
  * whole result, never a `>=` on the page). This file mirrors that as closely as the pivot path
  * permits: fetch under a ceiling nothing can reach, then floor, rank, count and slice in TS.
  *
- * 25,000 is derived, not guessed: the whole dataset holds 23,167 distinct undirected pairs
- * (10,966 inside the trailing 12), which is a hard ceiling on what any single (carrier, type)
- * view can contain. The worst view measured is 1,559. That derivation WILL rot as BTS grows,
+ * 25,000 is derived, not guessed: the whole dataset holds 23,483 distinct undirected pairs
+ * (10,994 inside the trailing 12), which is a hard ceiling on what any single (carrier, type)
+ * view can contain. The worst view measured is 1,703 (`OO` x `673`, 1,544 of them drawable). That derivation WILL rot as BTS grows,
  * which is why `drawableRoutes` throws rather than trusting it -- see the guard below. */
 export const NETWORK_FETCH_CEILING = 25_000;
 
@@ -137,13 +137,13 @@ export function carrierTypeNetworkQuery(
 /** Descending by seats, then ascending by the route key -- a TOTAL order, so the same rows in
  * any input order rank identically.
  *
- * This is not defensive tidiness. Ties land exactly on the cut: measured over the trailing 12, 31 of the 36 views that
- * exceed 400 have a seats tie at `row_number() = 400`. The widest is `OH` x type `638` with 232
- * pairs tied at 76.0 seats, then `9E` x `638` (228), `OO` x `629` (223), `OO` x `530` (211);
- * `DL` x `614`, this file's fixture, is sixth with 164 tied at exactly 160.0. Every figure is
+ * This is not defensive tidiness. Ties land exactly on the cut: measured over the trailing 12, 30 of the 35 views that
+ * exceed 400 have a seats tie at `row_number() = 400`. The widest is `OH` x type `638` with 262
+ * pairs tied at 76.0 seats, then `OO` x `530` (247), `9E` x `638` (236), `OO` x `629` (215);
+ * `DL` x `614`, this file's fixture, is fifth with 191 tied at exactly 160.0. Every figure is
  * measured on the DRAWABLE population this comparator ranks -- quarantined and same-airport
  * groups already removed. "Top 400" is
- * therefore was non-deterministic on the SQL side -- which 164 got drawn could change between two
+ * therefore was non-deterministic on the SQL side -- which 191 got drawn could change between two
  * runs or two DuckDB versions. #136 has since given the templates a tiebreak, so that side is
  * deterministic too. Ranking here instead of in SQL remains strictly stronger: it makes the
  * result independent of the engine's row order entirely, rather than dependent on the query
@@ -399,17 +399,17 @@ export function segmentsForDrawing(
  * every category is accounted for. A view with zero drawable routes still returns a MAP when it
  * has something to disclose:
  *
- *   `F4` x `489`  three pairs, every filing on all three quarantined -> a map with zero
- *                 segments, `totalRoutes: 0` and `quarantinedRoutes: 3`. The reader is told the
+ *   `F4` x `489`  over 2025-06..2026-05, three pairs, every filing on all three quarantined
+ *                 -> a map with zero segments, `totalRoutes: 0` and `quarantinedRoutes: 3`. The reader is told the
  *                 count and the reason, instead of being shown nothing at all.
- *   `8E` x `340`  one same-airport filing carrying 5 seats -> a map with zero segments and
+ *   `8E` x `340`  over the same window, one same-airport filing carrying 5 seats -> a map with zero segments and
  *                 `sameAirportSeats: 5`.
  *
  * A caller must therefore handle a non-null input whose `segments` is empty. `fetchAirportNetwork`
  * gates on `rows.length === 0` for the same reason: "no drawable arcs" is a different question
  * from "nothing filed".
  *
- * Coordinates are resolved for the CAPPED set only, so a 1,559-row view pays for 400 arcs'
+ * Coordinates are resolved for the CAPPED set only, so a 1,703-row view pays for 400 arcs'
  * endpoints rather than all of them. The pivot's own `resolveRows` pass resolves those ids a
  * second time and its output is discarded here -- accepted, not overlooked: `fetchAirportNetwork`
  * pays the identical cost, and bypassing `runPivot` to save it would mean re-implementing its

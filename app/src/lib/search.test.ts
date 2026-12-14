@@ -23,7 +23,7 @@ describe("search -- unique exact match redirects (step 1a)", () => {
 
   it("resolves a route pair to the code-alphabetical URL, not the typed order", async () => {
     // Measured: 'A' < 'P', so the alphabetical canonical is AUS-PDX even though PDX was typed
-    // first -- the same disagreement CLAUDE.md documents for 215 of 22,635 pairs.
+    // first -- the same disagreement CLAUDE.md documents for 216 of 22,947 pairs.
     const r = await search("PDX-AUS");
     expect(r).toEqual({ kind: "redirect", to: "/route/AUS-PDX" });
   });
@@ -235,7 +235,7 @@ describe("search -- states (step 1e)", () => {
   });
 
   it("discloses truncation with the true count still recoverable from groups", async () => {
-    // 'air' returns 423 of the 1,271 fact-present rows (measured) -- comfortably over
+    // 'air' returns 424 of the 1,281 fact-present rows (measured) -- comfortably over
     // SEARCH_RESULT_CAP, so this exercises the disclosure without needing a synthetic fixture.
     const r = await search("air");
     expect(r.kind).toBe("results");
@@ -278,7 +278,7 @@ describe("search -- escaping (ambiguity note)", () => {
   // 'd_t' and 'a%o' are a genuinely discriminating pair, measured directly against the built
   // database before writing these: correctly escaped, both return 0 rows; with
   // `likePattern()`'s escaping removed (so '_'/'%' reach the database as literal SQL
-  // wildcards), 'd_t' returns 7 rows and 'a%o' returns 794 -- proven below by mutating
+  // wildcards), 'd_t' returns 7 rows and 'a%o' returns 803 -- proven below by mutating
   // `likePattern` and re-running this exact block.
   it("a literal '_' in the query is not treated as a single-character wildcard", async () => {
     const r = await search("d_t");

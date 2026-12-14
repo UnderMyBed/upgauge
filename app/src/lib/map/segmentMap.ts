@@ -178,7 +178,7 @@ export interface SegmentMapInput {
    *  no total on this map face that carries these seats, and stating them here is the only
    *  place they surface at all.
    *
-   *  Measured for the point-to-point maps (#105): 598,829 same-airport seats across 759
+   *  Measured for the point-to-point maps (#105): 601,515 same-airport seats across 789
    *  carrier x aircraft-type groups over the trailing 12. Dropping them silently in the
    *  generalization would have lost an honesty property the hub map already had. */
   /** `null` means "such a pair exists and its seat count CANNOT be stated" -- every filing
@@ -188,8 +188,7 @@ export interface SegmentMapInput {
    *  being withheld while a pair was being withheld by an unstateable amount.
    *
    *  LATENT on today's warehouse -- the quarantined same-airport pair is real (airline 21745's,
-   *  `2NQ`, STT-STT in the prior 12 -- `8V`'s VEE-VEE no longer is one: it flew for real in
-   *  2026-06), but every producer folds it in with stateable pairs, so no panel actually returns
+   *  `2NQ`, STT-STT in the prior 12, and `5V`'s FAI-FAI in the trailing 12), but every producer folds it in with stateable pairs, so no panel actually returns
    *  NULL (measured across all 114 carriers with route-month rows). The state is admitted
    *  because the producer's own SQL can return it, not because a page shows it. Still REQUIRED:
    *  pass `0` to say "none". */
@@ -572,7 +571,7 @@ export interface CropWindow {
  * WHY IT EXISTS: `renderMapCore` already emits an inset FRAME only for a panel the network
  * reaches (`fits.has(panel)` below). The canvas was not subject to the same rule, so an
  * Alaska-only network drew a small ALASKA inset under ~320px of empty conterminous panel --
- * measured on `/airport/BET`, `/airport/JZM` and `/airport/OQZ`. One predicate now decides
+ * measured on `/airport/BET`. One predicate now decides
  * both, which is why this reads `fits` rather than re-deriving reach.
  *
  * VERTICAL ONLY. The footer stack is painted at x=8 and runs the full 960px -- `SegmentMap.tsx`
@@ -617,11 +616,11 @@ function cropWindow(
   const bands = [...new Set(reached)].map(panelBand);
 
   // A MAP THAT REACHES NO PANEL AT ALL GETS THE WHOLE CANVAS, and this arm is not defensive
-  // padding -- it is a live, linked page. `fetchCarrierTypeNetwork` DELIBERATELY returns a
+  // padding -- it is a state a linked page reaches. `fetchCarrierTypeNetwork` DELIBERATELY returns a
   // non-null input with zero segments on two arms (`carrierTypeNetwork.ts`): a pair whose every
-  // route is quarantined, and one whose only filing is same-airport. `/carrier/F4?type=SHORT360`
-  // and `/aircraft/SHORT360?carrier=F4` are the same pair from each page's own query, both on the
-  // first arm -- one click from the aircraft page's own `MapPicker`. The whole reason those arms
+  // route is quarantined, and one whose only filing is same-airport. F4 x SHORT360 is
+  // on the first arm in any trailing 12 holding 2025-08, its only filed month; no carrier x type
+  // view in the trailing 12 ending 2026-09 is on either. The whole reason those arms
   // return a map rather than `null` is that
   // the disclosure has to reach the reader -- returning null "hides a data-quality fact behind a
   // missing panel" -- so this is exactly where a broken canvas costs the most.
@@ -851,7 +850,7 @@ function fitPointsOf(segments: SegmentDatum[]): GeoPoint[] {
  * none either (`ArcDatum` is code/lat/lon), and it is pinned, so the hub adapter could not
  * supply one without breaking `/airport`'s byte-identical guard.
  *
- * SAFE TODAY, MEASURED: zero display-code collisions among the 1,049 fact-present airports.
+ * SAFE TODAY, MEASURED: zero display-code collisions among the 1,054 fact-present airports.
  * `dim_airport` carries 20+ overall -- `AUS` is both 10423 and 16440 -- but none of the
  * colliding pairs is fact-present, so no two endpoints the producers can emit share a code.
  *
@@ -945,8 +944,8 @@ interface NodeTally {
  * departures needs the number of months THE AIRPORT was served -- which is the UNION of its
  * incident segments' month sets, and a union cannot be recovered from per-segment counts:
  * `max()` is a lower bound and `sum()` double-counts every shared month. Measured over every
- * /carrier type map in the trailing 12 (9,897 node marks), folding with `max()` gives the wrong
- * month count on 1,997 and the WRONG BELOW-FLOOR VERDICT on 150.
+ * /carrier type map in the trailing 12 (9,797 node marks before the arc cap), folding with `max()` gives the
+ * wrong month count on 1,932 and the WRONG BELOW-FLOOR VERDICT on 141.
  *
  * The exact denominator is not reachable from here: it would need a pivot grouped by endpoint
  * airport, and `endpoint_airport_id` is `filter_only` in the catalog. So the rule is the one

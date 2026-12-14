@@ -38,10 +38,9 @@ describe("/route/<pair>", () => {
 
   // Final whole-branch review, F5: the spec required "both airport names in the title block
   // -> /airport/<code>", and it was never carried in -- `{a.name} ↔ {b.name}` rendered as
-  // plain text. Measured consequence: no page in the product links to /airport/ or /route/ at
-  // all, so 23,684 of the sitemap's 23,908 URLs at the time (23,913 as of M6 Task 7, whose
-  // five `/watch` pages do not change this 23,684 numerator) (/airport 1,049 + /route 22,635) have zero
-  // inbound internal links. This is the fix at the one place that can carry it: both airport
+  // plain text, in a product where no page linked to /airport/ or /route/ at all -- between them
+  // 24,001 (/airport 1,054 + /route 22,947) of the sitemap's 24,226 entity URLs (24,231 with
+  // `/watch` and its four presets), with zero inbound internal links. This is the fix at the one place that can carry it: both airport
   // halves of the title block link to their own /airport/<code>.
   it("links both airport names in the title block to their own /airport/<code>", async () => {
     const { container } = render(
@@ -73,7 +72,7 @@ describe("/route/<pair>", () => {
     // Important 3, final whole-branch review: `routeTotals` already computed `passengers`
     // (it's the load-factor numerator) but nothing rendered it, though four docs -- CLAUDE.md,
     // features.md, system.md, and this spec's own mockup -- all listed it. Measured for this
-    // route and window (same query the page runs): seats=3,463,479 pax=3,015,755. Fails if
+    // route and window (same query the page runs): seats=3,459,006 pax=3,039,083. Fails if
     // the Passengers stat is removed, or if it's ever rendered from a different column
     // (e.g. seats again).
     const { container } = render(
@@ -83,15 +82,15 @@ describe("/route/<pair>", () => {
     // unscoped getByText would match twice and throw.
     const stats = container.querySelector(".stats");
     expect(stats?.textContent).toContain("Passengers");
-    expect(stats?.textContent).toContain("3,015,755");
+    expect(stats?.textContent).toContain("3,039,083");
   });
 
   it("computes totals from summed parts, not by averaging the carrier rows", async () => {
     // The whole point: Sum(pax)/Sum(seats), never mean(per-carrier lf). Measured for this
-    // route and window (2025-07..2026-06): seats 3,463,479, pax 3,015,755 -> 87.07%. The mean
-    // of the five carrier load factors is 87.92%, so this assertion distinguishes them.
+    // route and window (2025-10..2026-09): seats 3,459,006, pax 3,039,083 -> 87.86%. The mean
+    // of the five carrier load factors is 87.78%, so this assertion distinguishes them.
     render(await RoutePage({ params: Promise.resolve({ pair: "JFK-LAX" }) }));
-    expect(screen.getByText("87.07%")).toBeDefined();
+    expect(screen.getByText("87.86%")).toBeDefined();
   });
 
   // Fix round 1 (task-6, pre-implementation falsifiability check): the brief's own version of
@@ -148,7 +147,7 @@ describe("/route/<pair>", () => {
   });
 
   it("names the airports in the empty state in the same order as the header, not id order", async () => {
-    // Minor, final whole-branch review: BNH-JFK is one of the 215 routes where id order
+    // Minor, final whole-branch review: BNH-JFK is one of the 216 routes where id order
     // (JFK's airport_id is lower, so low=JFK/high=BNH) disagrees with the alphabetical
     // canonical order the header uses (BNH first). The empty-state prose used to be built
     // from low/high (id order), so it read "...John F Kennedy (JFK) and ... (BNH)" directly
@@ -334,7 +333,7 @@ describe("/route/<pair> aircraft-mix chart", () => {
   });
 
   it("still draws the history when the trailing-12 table is empty", async () => {
-    // ATL-CAK: 67 months of filings, none since 2022-06 (measured). 12,201 of this database's
+    // ATL-CAK: 67 months of filings, none since 2022-06 (measured). 12,489 of this database's
     // route pairs last filed before the current trailing-12 window, so this is over half of
     // them, not an oddity. Gating the chart on `!isEmpty` -- the obvious way to write the
     // mount -- would blank the only panel on the page with anything in it, and would pass
@@ -436,10 +435,10 @@ describe("/route/<pair> sorts below-floor rows last", () => {
   }
 
   it("renders the below-floor carriers as one contiguous block at the foot", async () => {
-    // CLT-ORD: 10 carrier rows in the trailing 12, 6 of them below floor.
+    // MSP-PHL: 9 carrier rows in the trailing 12, 5 of them below floor.
     // MUTANT: `partition={false}` at page.tsx's DataTable -> red here only.
     const { container } = render(
-      await RoutePage({ params: Promise.resolve({ pair: "CLT-ORD" }) }),
+      await RoutePage({ params: Promise.resolve({ pair: "MSP-PHL" }) }),
     );
     const flags = carrierRows(container).map((r) => r.belowFloor);
     const first = flags.indexOf(true);
@@ -458,20 +457,21 @@ describe("/route/<pair> sorts below-floor rows last", () => {
     // of five. It is unusable because the ORDERINGS AGREE there, which is the only property that
     // matters and is not the one the comment named.
     //
-    // THE FIXTURE MOVED FROM MKE-ORD TO CLT-ORD, and the guard is why (#134). Under the monthly
-    // floor MKE-ORD goes from 10 below-floor rows of 15 to 14 of 15, leaving one scored row that
-    // out-seats every sparse one -- the orderings agree and the ordering half of the test above
-    // could no longer fail. The guard went red rather than the suite going quietly vacuous,
-    // which is the whole reason it is an assertion and not a comment.
+    // THE SUBJECT NEEDS BOTH a below-floor carrier and a scored one it out-seats. Where the one
+    // below-floor carrier that mattered crosses 30 a month (or the scored ones all out-seat the
+    // sparse ones) the orderings agree and the ordering half of the test above can no longer
+    // fail -- which is why this is an assertion and not a comment.
     //
-    // MECHANISM ON CLT-ORD, and it is the defect in one row: F9 files 62,810 seats on 305
-    // departures across 11 months -- 27.7 a month, below the floor, and a trailing-12 sum of 305
-    // that cleared the old rule by 10x. It out-seats scored YX (55,296 seats, 732 departures over
-    // 11 months, 66.5 a month), so the measure sort puts a below-floor row at 3 of 10 and the
-    // partition has to move it. If a refresh ends that, THIS goes red and the
-    // fixture moves; the test above does not quietly stop testing anything.
+    // MECHANISM ON MSP-PHL, and it is the defect in one row: SY files 42,780 seats on 230
+    // departures across all 12 months -- 19.2 a month, below the floor, and a trailing-12 sum of
+    // 230 that a flat floor of 30 would have passed. It out-seats scored AA (33,616 seats, 257
+    // departures over 7 months, 36.7 a month) and scored YX (13,528 / 178 / 4, 44.5), so the
+    // measure sort puts a below-floor row at 3 of 9 and the partition has to move it. If a
+    // refresh ends that, THIS goes red and the fixture moves; the test above does not quietly
+    // stop testing anything. Prefer a pair whose below-floor carrier flies thinly year-round:
+    // a seasonal one crosses the floor whenever the window moves.
     const { container } = render(
-      await RoutePage({ params: Promise.resolve({ pair: "CLT-ORD" }) }),
+      await RoutePage({ params: Promise.resolve({ pair: "MSP-PHL" }) }),
     );
     const rows = carrierRows(container);
     const seatsOf = (below: boolean) =>
@@ -496,9 +496,9 @@ function statStrip(container: HTMLElement): string[] {
 
 describe("a route whose every filing was quarantined states absence, not zero", () => {
   // AET-AIN (Allakaket-Wainwright): ONE filing in the entire trailing 12 -- 2026-03, op_airline
-  // 20333, seats 0, departures_performed 1, quarantined `zero_seats`. Twelve route pairs are in
-  // this state, every one a single such row and none a same-airport slug, so 12 is both the pair
-  // count and the page count.
+  // 20333, seats 0, departures_performed 1, quarantined `zero_seats`. Fifteen route pairs have a
+  // wholly-quarantined window, none a same-airport slug, so 15 is both the pair count and the
+  // page count; 13 of them are a single such row and DCK-HUS and KBC-WBQ are two.
   //
   // DATASET-PINNED SUBJECT, and it expires: that row leaves the trailing 12 at asOf 2027-03, and
   // any un-quarantined filing on the pair inside the window ends the property sooner -- AET-AIN's
@@ -537,10 +537,10 @@ describe("a route whose every filing was quarantined states absence, not zero", 
 });
 
 describe("a route that filed nothing in the window states absence too", () => {
-  // THE OTHER ABSENCE, and the wider one: 12,201 route pairs last filed before this window.
+  // THE OTHER ABSENCE, and the wider one: 12,489 route pairs last filed before this window.
   // Their sums are unknowable for a reason quarantine had no part in, and the two must stay
   // separable -- a consumer keying on "the sum is null" alone answers the wrong one of them, and
-  // answers it on the 12,201 rather than the 12.
+  // answers it on the 12,489 rather than the 15.
   // MUTANT: seed `sumColumn` at 0 -> `["0", "0", "—", "—", "0", "0", "0"]` -> red.
   it("renders the measures as absence while still stating the counts", async () => {
     const { container } = render(
@@ -553,7 +553,7 @@ describe("a route that filed nothing in the window states absence too", () => {
   // been excluded from -- and must NOT blame quarantine, which had no part in this absence.
   // `RouteEmptyState` carries the real finding.
   // MUTANT: key the clause on `totals.seats === null` alone -> "Every filing on ATL–CAK in this
-  // window is quarantined — 0 rows", a finding invented on 12,201 pages to fix it on 12 -> red.
+  // window is quarantined — 0 rows", a finding invented on 12,489 pages to fix it on 15 -> red.
   it("names neither an exclusion nor quarantine, and leaves the finding to the empty state", async () => {
     const { container } = render(
       await RoutePage({ params: Promise.resolve({ pair: "ATL-CAK" }) }),

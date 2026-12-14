@@ -109,12 +109,12 @@ except `DataTable`'s rank column.
 route_key_low, route_key_high`, ascending. Each ranks on a single column, so without that suffix
 rows tying on it at the `LIMIT` boundary come back in DuckDB's merge order rather than by the
 query: the gap #136 closed for the pivot templates, reaching these files, which share none of
-that SQL. The triple is unique per row of the mart (5,675 rows, 5,675 distinct triples, no NULL
+that SQL. The triple is unique per row of the mart (5,668 rows, 5,668 distinct triples, no NULL
 in any of the three) and these queries neither join nor aggregate, so appending it makes the
 ordering total; it is a suffix, so the requested measure still ranks. **All three columns, never
 the route pair alone** — the grain is a carrier–route pair: `gauge_delta = 0.0` is one tie run
-of 546 rows over 27 carriers and 515 distinct route pairs, inside which **31 pairs repeat under
-a different carrier**, so a route-only tiebreak leaves those 31 unordered and passes any fixture
+of 570 rows over 28 carriers and 524 distinct route pairs, inside which **46 pairs repeat under
+a different carrier**, so a route-only tiebreak leaves those 46 unordered and passes any fixture
 keyed on route alone. It is written **literally, not as a substituted token**: the pivot
 templates need a token because their `GROUP BY` varies per query, this grain is fixed, and a
 second substitution site is exactly where Python's replace-every-occurrence and JavaScript's
@@ -424,8 +424,8 @@ Two dimensions do not name a single column, and each needs its own compilation r
 
 The obvious workaround for "filter to the route between a and b" —
 `origin_airport_id IN (a,b) AND dest_airport_id IN (a,b)` — is not equivalent: it also matches
-same-airport filings (`a→a`, `b→b`), which are not a curiosity. 13,278 of them exist across 532
-airports (full window 2015-01 → 2026-06, quarantined rows included;
+same-airport filings (`a→a`, `b→b`), which are not a curiosity. 14,213 of them exist across 536
+airports (full window 2015-01 → 2026-09, quarantined rows included;
 `docs/data/invariants.md` § Route identity tabulates all four window × quarantine answers). On
 JFK–LAX that workaround inflates seats by 18,895 under a `DATA AS OF` badge. Full measurement:
 [`docs/data/invariants.md` § Route identity](../data/invariants.md#route-identity).
@@ -460,7 +460,7 @@ dest's group. The catalog row and its two columns are owned by
 ```
 
 `app/src/lib/routePair.ts`'s `resolveRoutePair` computes two orderings of the same pair
-explicitly, because they disagree for **215 of 22,635 routes (0.95%, excluding the 532
+explicitly, because they disagree for **216 of 22,947 routes (0.94%, excluding the 536
 same-airport "routes" that are not routes)**:
 
 - **`canonical` (the URL)** — alphabetical by code. Storage order is an implementation
@@ -471,7 +471,7 @@ same-airport "routes" that are not routes)**:
 
 `HPN` (12197) / `BNH` (16954) is the measured example: id order is `HPN-BNH`, but the
 alphabetical canonical is `BNH-HPN`. Conflating the two orderings would either query the
-wrong route for that 0.95%, or mint a canonical URL nobody would type. `/route/LAX-JFK`
+wrong route for that 0.94%, or mint a canonical URL nobody would type. `/route/LAX-JFK`
 (non-canonical, both codes valid) 308s (`permanentRedirect` — this *is* the canonical URL for
 the pair, not a temporary relocation) to `/route/JFK-LAX`; `/route/ZZZZ-LAX` (an unresolvable
 code) 404s naming the offending code; two real airports with no service in the window is a
@@ -495,7 +495,7 @@ rationale and the served-build measurements in
 `sql/03_queries/lookup_airport_by_code.sql`. `WHERE is_latest` alone is **not** sufficient to
 make a code unique: it is scoped per `airport_id`'s own seq chain, not per code, so two
 different `airport_id`s sharing a code can each carry their own `is_latest = TRUE` row.
-Measured: 36 codes do (`AUS` returns both the real Austin-Bergstrom and Robert Mueller
+Measured: 39 codes do (`AUS` returns both the real Austin-Bergstrom and Robert Mueller
 Municipal, closed since 1999). A fact-presence clause takes colliding codes from 36 to 0 — full
 accounting in
 [`docs/data/invariants.md` § Entity resolution](../data/invariants.md#entity-resolution).
@@ -510,14 +510,14 @@ rejected variants and the mutation that fails it are in
 
 **The aircraft lookup does not land where the other two do.** `lookup_carrier_by_code.sql`
 behaves identically to the airport file: the fact-presence clause is what makes the slug a key
-(112 colliding `carrier_code`s unscoped, 0 among the 114 airlines that filed).
+(113 colliding `carrier_code`s unscoped, 0 among the 114 airlines that filed).
 `lookup_aircraft_by_name.sql` does not: fact-presence takes colliding `short_name`s from 12 to
 **1**, not to 0, because `CE-180` names two BTS codes that *both* really flew. So for aircraft
 the fail-loud guard is the entire defence rather than a belt-and-braces backstop, and a
 colliding slug throws `AmbiguousCodeError` carrying every candidate id — `/aircraft/CE-180` is a
 reachable URL whose page must name both airframes, not pick one. Why no scoping fixes it, why
 narrowing to the trailing 12 months would be the worst available "fix", the two surviving
-mutants recorded rather than papered over, and the 16 short names that are not URL path
+mutants recorded rather than papered over, and the 15 short names that are not URL path
 segments:
 [`invariants.md` § The other two reverse lookups](../data/invariants.md#the-other-two-reverse-lookups).
 
@@ -527,7 +527,7 @@ The stat strip's `LOAD FACTOR` and `AVG GAUGE` are computed in TypeScript from t
 additive measures the same query already returns (`Σ passengers / Σ seats`, `Σ seats / Σ
 departures_performed`) — CLAUDE.md's derived-measure rule applied to a page total, not just a
 table cell. The carrier limit (50) is a measured guarantee, not a guess: the busiest route
-carries 16 distinct operating carriers over a trailing 12 months, 99th percentile 8 — but the
+carries 14 distinct operating carriers over a trailing 12 months, 99th percentile 8 — but the
 page checks whether the result hit the limit and discloses truncation rather than silently
 under-reporting a route's totals if a future refresh ever exceeds it.
 

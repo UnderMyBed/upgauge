@@ -93,11 +93,10 @@ describe("/airport/<code> opengraph-image", () => {
 // literal left the whole suite green. Every case it covered is below, driven through the spy,
 // where the same mutant dies.
 describe("the default export's card input", () => {
-  // OQZ and 05A are the two absences, but for different reasons. OQZ has one full-window filed
-  // month, wholly quarantined, so `cardChart` returns early and no Plot/jsdom rendering happens
-  // for it. 05A filed real, stateable data across 13 months (2015-2019), so its chart draws
-  // normally -- its absence is the trailing-12 stat strip (the 290-page cell), asserted below as
-  // `Carriers: 0`, not a missing chart.
+  // LNI and 05A are the two absences, but for different reasons. LNI filed in the trailing 12
+  // and every filing there is quarantined; 05A filed nothing there at all (the 302-page cell,
+  // asserted below as `Carriers: 0`). BOTH CHARTS DRAW, from older stateable months -- each
+  // absence is the stat strip's, not a missing chart's.
   async function cardInputFor(code: string) {
     renderSpy.mockClear();
     await Image({ params: Promise.resolve({ code }) });
@@ -108,9 +107,12 @@ describe("the default export's card input", () => {
   it("rasterizes the quarantined count on a wholly-quarantined airport", async () => {
     // MUTANT: `stats: cardStats(totals, { label: "Carriers", ... })` at the render call -> red.
     // Verified: that mutant previously survived the entire suite.
-    // OQZ's whole trailing 12 is one quarantined filing; the expiry note on page.test.tsx's
-    // "unknowable sum" describe covers this fixture too.
-    const input = await cardInputFor("OQZ");
+    // LNI (Lonely AS): its whole trailing 12 is one filing, 8V AIN->LNI in 2026-08, quarantined
+    // `zero_seats` -- and it is the only airport in this state, so the fixture EXPIRES when
+    // 2026-08 leaves the window at asOf 2027-08, or sooner if LNI files a stateable row. Move it
+    // then. page.test.tsx constructs the same shape; this file cannot stub the rows without also
+    // replacing the hop it exists to exercise.
+    const input = await cardInputFor("LNI");
     expect(input.stats.map((s) => s.label)).toEqual([
       "Seats", "Passengers", "Load factor", "Avg gauge", "Departures", "Quarantined",
     ]);
@@ -119,24 +121,24 @@ describe("the default export's card input", () => {
   });
 
   it("rasterizes the carrier count on an airport that filed nothing", async () => {
-    // The 290-page cell, through the real route. A card keyed on the null alone says
+    // The 302-page cell, through the real route. A card keyed on the null alone says
     // "Quarantined 0" here -- naming the one cause it is not.
     const input = await cardInputFor("05A");
     expect(input.stats[5]).toEqual({ label: "Carriers", value: "0" });
   });
 
   it("keeps the entity count on a page with quarantined rows beside real traffic", async () => {
-    // THE THIRD BRANCH, and the one that makes the second operand non-deletable. STT filed 9
-    // quarantined rows in this window AND 2,048,256 stateable seats across 15 carriers -- 25 of
-    // the 29 /airport pages carrying a quarantined group look like this. Its measures are
+    // THE THIRD BRANCH, and the one that makes the second operand non-deletable. STT filed 2
+    // quarantined rows in this window AND 1,983,456 stateable seats across 13 carriers -- 70 of
+    // the 71 /airport pages carrying a quarantined row look like this. Its measures are
     // honest and its sixth stat must stay the carrier count.
     //
     // MUTANT: key `cardSixthStat` on `quarantinedRows > 0` alone -> STT flips to
-    // "Quarantined 9" -> red HERE. MUTANT: key it on `totals.seats === null` alone -> STT is
+    // "Quarantined 2" -> red HERE. MUTANT: key it on `totals.seats === null` alone -> STT is
     // unaffected, but 05A above flips to "Quarantined 0", naming the one cause it is not
     // -> red THERE. Neither test catches the other's mutant, which is why both exist.
     const input = await cardInputFor("STT");
-    expect(input.stats[5]).toEqual({ label: "Carriers", value: "15" });
+    expect(input.stats[5]).toEqual({ label: "Carriers", value: "13" });
     expect(input.stats.map((x) => x.value)).not.toContain("—");
   });
 
