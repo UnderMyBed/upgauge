@@ -23,6 +23,7 @@ from pipeline.fetch import (
     CONTROL_CHECKBOXES,
     T100D_SEGMENT_US,
     BtsFetcher,
+    BtsUnavailableError,
     NotAZipError,
     ShortResponseError,
     ViewStateError,
@@ -123,7 +124,9 @@ def test_build_download_payload_turns_on_every_requested_field(form_html):
 
 
 def _fetcher(handler) -> BtsFetcher:
-    return BtsFetcher(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    return BtsFetcher(
+        client=httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True)
+    )
 
 
 def test_download_year_returns_zip_bytes(form_html):
@@ -217,6 +220,67 @@ def test_download_year_gives_up_after_retries(form_html):
 
     with pytest.raises(httpx.HTTPStatusError):
         _fetcher(handler).download_year(T100D_SEGMENT_US, 2015, retries=2, backoff=0)
+
+
+def _homepage_redirect_handler(form_html, down_for: int, seen: dict):
+    """BTS in maintenance: the form 302s to Homepage.asp, which answers 200 with no viewstate."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/Homepage.asp":
+            return httpx.Response(200, text="<html>TranStats</html>")
+        if request.method == "GET":
+            seen["n"] += 1
+            if seen["n"] <= down_for:
+                return httpx.Response(302, headers={"Location": "/Homepage.asp"})
+            return httpx.Response(200, text=form_html)
+        return httpx.Response(
+            200, content=_zip_bytes(), headers={"Content-Type": "application/zip"}
+        )
+
+    return handler
+
+
+def test_a_redirect_to_the_homepage_is_an_outage_and_is_retried(form_html):
+    seen = {"n": 0}
+    fetcher = _fetcher(_homepage_redirect_handler(form_html, 2, seen))
+    body, _ = fetcher.download_year(T100D_SEGMENT_US, 2015, retries=3, backoff=0)
+    assert body[:2] == b"PK"
+    assert seen["n"] == 3
+
+
+def test_an_outage_that_outlasts_the_retries_is_not_reported_as_a_page_change(form_html):
+    seen = {"n": 0}
+    fetcher = _fetcher(_homepage_redirect_handler(form_html, 99, seen))
+    with pytest.raises(BtsUnavailableError, match="Homepage.asp"):
+        fetcher.download_year(T100D_SEGMENT_US, 2015, retries=2, backoff=0)
+
+
+def test_a_form_without_a_viewstate_is_a_page_change_and_fails_at_once():
+    """The other side of the split: the form itself answering without a viewstate is a contract
+    break no wait can fix, so it must not spend the outage budget first."""
+    seen = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["n"] += 1
+        return httpx.Response(200, text="<html>redesigned</html>")
+
+    with pytest.raises(ViewStateError):
+        _fetcher(handler).download_year(T100D_SEGMENT_US, 2015, retries=3, backoff=0)
+    assert seen["n"] == 1
+
+
+def test_the_default_retries_outlast_a_short_outage(monkeypatch):
+    """BTS drops every connection for longer than 15 seconds at a time, so a budget of seconds
+    fails the day's poll on an outage that is over before anyone could look."""
+    waits: list[float] = []
+    monkeypatch.setattr("pipeline.fetch.time.sleep", waits.append)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.RemoteProtocolError("Server disconnected without sending a response.")
+
+    with pytest.raises(httpx.RemoteProtocolError):
+        _fetcher(handler).download_year(T100D_SEGMENT_US, 2015)
+    assert sum(waits) >= 180
 
 
 # --------------------------------------------------------------------------- caching

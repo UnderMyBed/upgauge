@@ -72,6 +72,10 @@ class ViewStateError(FetchError):
     """The form had no `__VIEWSTATE` — BTS changed the page. Don't POST junk at it."""
 
 
+class BtsUnavailableError(FetchError):
+    """BTS redirected the form elsewhere — TranStats is down. Wait and retry."""
+
+
 class NotAZipError(FetchError):
     """BTS answered 200 with something that isn't a zip (usually an HTML error page)."""
 
@@ -143,18 +147,27 @@ class BtsFetcher:
         )
 
     def download_year(
-        self, table: Table, year: int, retries: int = 3, backoff: float = 5.0
+        self, table: Table, year: int, retries: int = 5, backoff: float = 20.0
     ) -> tuple[bytes, str]:
         """Return `(zip_bytes, served_filename)` for one year.
 
         Re-GETs the form on every attempt: cookies and viewstate must come from the same
         request, so a retry cannot reuse a stale one.
+
+        The defaults wait 20 + 40 + 60 + 80 seconds. BTS drops every connection for longer than
+        15 seconds at a time, and the poll that hits one runs once a day.
         """
         last_error: Exception | None = None
         for attempt in range(1, retries + 1):
             try:
                 form = self._client.get(table.url)
                 form.raise_for_status()
+                # Compared by PATH: an outage 302s the form to Homepage.asp, which answers 200,
+                # and reading that as a redesigned form would name the wrong cause and not retry.
+                if form.url.path != httpx.URL(table.url).path:
+                    raise BtsUnavailableError(
+                        f"{table.slug} {year}: BTS redirected the form to {form.url.path}"
+                    )
                 hidden = parse_hidden_fields(form.text)
                 fields = parse_data_fields(form.text)
 
@@ -180,7 +193,7 @@ class BtsFetcher:
                     )
                 return body, _served_filename(response, f"{table.slug}_{year}.zip")
 
-            except (httpx.HTTPStatusError, httpx.TransportError) as exc:
+            except (httpx.HTTPStatusError, httpx.TransportError, BtsUnavailableError) as exc:
                 last_error = exc
                 if attempt < retries and backoff:
                     time.sleep(backoff * attempt)

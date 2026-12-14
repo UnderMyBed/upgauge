@@ -52,6 +52,11 @@ here.
   request, so using it would re-download every year forever.
 - **Re-GET the form on every retry attempt.** Cookies and `__VIEWSTATE` must come from the
   same request; a retry that reuses a stale viewstate is rejected.
+- **Retries wait out an outage: five attempts over 200 seconds.** BTS goes down two ways, and both
+  are retried: it drops connections without a response, for longer than 15 seconds at a time, and
+  it 302s the form to `Homepage.asp`, which answers 200. The second is `BtsUnavailableError`, never
+  `ViewStateError` — that one means the form itself changed, which no wait fixes, so it fails at
+  once. Three of 14 consecutive daily polls (2026-11-29 to 2026-12-13) hit one or the other.
 - **The response is validated before anything touches disk**, so a failure can't leave a
   partial file that makes the next run skip a year it never actually got.
 - **Encode the POST body by hand.** `httpx`'s `data=` takes a mapping, but the payload is an
