@@ -289,7 +289,7 @@ def _unchanged(body: bytes, existing: Path | None) -> bool:
     fresh = data_csv_digest(body)
     try:
         return fresh == data_csv_digest(existing)
-    except (NotAZipError, OSError):
+    except NotAZipError, OSError:
         return False
 
 

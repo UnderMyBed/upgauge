@@ -6,7 +6,7 @@
 upgauge/
 ├── docs/                       see docs/README.md
 ├── Makefile                    make ingest / make build / make dev
-├── pipeline/                   Python 3.12 + uv. Runs in CI only.
+├── pipeline/                   Python 3.14 + uv. Runs in CI only.
 │   ├── btscodec.py             the two TranStats ROT13 variants (data/sources.md)
 │   ├── fetch.py                DL_SelectFields POST loop + cache → data/raw/
 │   ├── normalize.py            raw → data/parquet/t100_segment/year=YYYY/
@@ -559,13 +559,13 @@ never observed failing is not a guard.
 `make check` (lint + test) is the pre-commit gate. Unimplemented `make` targets exit
 non-zero rather than succeeding silently, so a half-built pipeline can't look finished.
 
-**The pins are exact, not floating** — `python = "3.12.12"`, `node = "24.13.0"`,
-`uv = "0.12.0"`. A floating `"3.12"` moves to 3.12.13 the day it ships and silently
+**The pins are exact, not floating** — `python = "3.14.11"`, `node = "26.15.0"`,
+`uv = "0.13.15"`. A floating `"3.14"` moves to the next patch the day it ships and silently
 invalidates the `make verify` proof above, which is only as good as the interpreter that
 produced it. Bumping is a deliberate commit that re-runs `make verify`.
 
 **`UV_PYTHON_PREFERENCE = "only-system"` is load-bearing.** mise owns the interpreter, so uv
-must not quietly download a second 3.12 that nobody pinned. `only-system` makes uv use
+must not quietly download a second 3.14 that nobody pinned. `only-system` makes uv use
 what mise put on `PATH` and fail loudly when it is absent, rather than helpfully diverging.
 
 **Every `make` target runs through `mise exec`** (`MISE ?= mise exec --`), so the documented
@@ -1081,12 +1081,12 @@ skips under the module-level `no built catalog` and is invisible inside that gro
 a catalog exists does it surface as `no 2015 extract`. **Counting raw-dependent skips from a
 no-data run undercounts by one.**
 
-**Node is pinned at 24.19.0** — the 24 LTS line; Next.js 16 itself needs only ≥ 20.9. The
-binding floor is `jsdom` 30, which declares `engines.node: ^22.22.2 || ^24.15.0 || >=26.0.0`.
-The previous pin, 24.13.0, was *below* that floor, and npm only **warns** on `EBADENGINE` — so
-the jsdom bump passed all ten CI checks while installing a dependency that did not support the
-pinned runtime. No gate in this repo can see that; the pin's own comment is the record. 26.x
-stays out until it goes LTS in 2026-10, because the serving box is always-on.
+**Node is pinned at 26.15.0, the newest LTS line** — never Current, because the serving box is
+always-on. Next.js 16 itself needs only ≥ 20.9; the binding floor is `jsdom`, which declares
+`engines.node: ^22.22.2 || ^24.15.0 || >=26.0.0`. **npm only warns on `EBADENGINE`**, so a pin
+below that floor passes every CI check while running a dependency that does not support it. No
+gate in this repo can see that; the pin's own comment is the record. `@types/node` moves with
+this pin, in the same commit.
 
 **`make app-check` (typecheck + `vitest run`) is the app's gate, the way `make check` is
 `pipeline/`'s.** `app/` is Next.js 16 (App Router, TS, Tailwind v4, ESLint) with

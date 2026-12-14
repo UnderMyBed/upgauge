@@ -138,7 +138,7 @@ DuckDB file + Parquet, queried in-process. Always-on box (not scale-to-zero): Du
 aggregation wants RAM, and a cold start lands on the first click of every shared link.
 
 ```
-pipeline/    Python 3.12 + uv. CI only, never runs in prod.
+pipeline/    Python 3.14 + uv. CI only, never runs in prod.
 sql/         01_staging/ 02_marts/ 03_queries/ — shared by pipeline AND server
 app/         Next.js 16 App Router, TS, Tailwind v4
 data/        gitignored. raw/ is the audit trail
@@ -154,7 +154,7 @@ map library in the render path at all).
 
 ## Commands
 
-**`mise.toml` pins every runtime — Python 3.12.12, Node 24.13.0, uv 0.12.0 — at exact
+**`mise.toml` pins every runtime — Python 3.14.11, Node 26.15.0, uv 0.13.15 — at exact
 versions.** `make` shells through `mise exec`, so the commands below work without
 `mise activate`. Unimplemented targets exit non-zero on purpose.
 

@@ -318,7 +318,7 @@ jobs:
 
       # No `uv sync`: bump_pin.py is stdlib-only (plus gha.py beside it), so this needs an
       # interpreter and nothing else. mise rather than the runner's python3 keeps it on the same
-      # 3.12.12 the tests pinned it against. Same shape as freshness.yml.
+      # Python the tests pinned it against. Same shape as freshness.yml.
       - uses: jdx/mise-action@v5
         with:
           install: true
