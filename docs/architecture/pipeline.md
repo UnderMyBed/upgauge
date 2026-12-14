@@ -927,6 +927,15 @@ on — filing a `critical`, owner-assigned issue for a red already delivered to 
 @mentioning PR. Its `pull_request` runs cost nothing either way: that same event filter drops them,
 exactly as it drops `CodeQL`'s.
 
+**Watching a workflow is half the rule; the EVENT filter is the other half.** The notifier drops
+`push` and `pull_request` runs, whose author already sees them, and alerts on everything in
+`UNATTENDED_EVENTS`: `schedule`, `workflow_dispatch` and `workflow_run`. The last is how `Image`
+runs after every `Warehouse` poll. A trigger missing from that set leaves the workflow on the watch
+list and silent on the runs nobody sees — `Image` failed 51 times between 2026-10-10 and
+2026-12-12 that way, filing nothing while the site served three-month-old data —
+so `test_every_unattended_trigger_of_a_watched_workflow_alerts` derives the required set from the
+watched workflows' own `on:` blocks.
+
 **The conclusion test is an ALLOW-LIST — `failure` or `timed_out`, never `!= 'success'`.** The
 same rule CLAUDE.md holds the cacheability predicate to, and it generalises for the same reason:
 the two forms differ only on a **cancelled** run, which is usually a human superseding one

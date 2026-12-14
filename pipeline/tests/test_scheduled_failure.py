@@ -55,7 +55,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).parents[2] / ".github" / "scripts"))
 
-from scheduled_failure import ALERTING_CONCLUSIONS, assess, main  # noqa: E402
+from scheduled_failure import ALERTING_CONCLUSIONS, UNATTENDED_EVENTS, assess, main  # noqa: E402
 
 WORKFLOWS = Path(__file__).parents[2] / ".github" / "workflows"
 NOTIFIER = WORKFLOWS / "scheduled-failure.yml"
@@ -124,6 +124,28 @@ def test_a_dispatched_failure_files():
     the failure and the issue are all real and one variable moves. A nightly someone dispatched
     and walked away from is also unwatched, which is the condition this alert is about."""
     assert assess(_run(event="workflow_dispatch"), open_issues=[]).file_issue is True
+
+
+def test_a_chained_failure_files():
+    """A `workflow_run` run was started by another workflow, so it has no author to report to.
+    The live case is Image, rebuilt after every scheduled Warehouse: it went red daily while
+    this alert ran each time, read the event, and concluded a human already knew."""
+    assert assess(_run(name="Image", event="workflow_run"), open_issues=[]).file_issue is True
+
+
+def test_every_unattended_trigger_of_a_watched_workflow_alerts():
+    """Watching a workflow is half of it: the notifier also drops runs by EVENT, and a trigger
+    missing from that filter leaves the workflow listed as watched and silent on exactly the
+    runs nobody sees. Derived from the watched workflows' own `on:` blocks, so adding a trigger
+    to one of them reddens here. The floor of two stops an empty parse from passing."""
+    attended = {"push", "pull_request"}
+    watched = _workflow_run_targets(NOTIFIER)
+    events = set()
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        if yaml.safe_load(path.read_text())["name"] in watched:
+            events |= set(_triggers(path)) - attended
+    assert {"schedule", "workflow_run"} <= events
+    assert events <= UNATTENDED_EVENTS
 
 
 # --------------------------------------------------------------------------------------

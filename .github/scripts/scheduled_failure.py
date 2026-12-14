@@ -49,8 +49,13 @@ ALERTING_CONCLUSIONS = frozenset({"failure", "timed_out"})
 
 #: Triggers with no human attached to the run. A `push` or `pull_request` red already reaches
 #: its author through the checks on the commit or the PR, and duplicating that is how an alert
-#: becomes noise. CodeQL is the live case: it runs on all three.
-UNATTENDED_EVENTS = frozenset({"schedule", "workflow_dispatch"})
+#: becomes noise. CodeQL is the live case: it runs on both of those and on a schedule.
+#:
+#: `workflow_run` is here because a run started by another workflow has no author either: Image
+#: is chained off Warehouse's daily cron. Every trigger of a watched workflow must be either
+#: attended or listed, which test_every_unattended_trigger_of_a_watched_workflow_alerts derives
+#: from the workflow files.
+UNATTENDED_EVENTS = frozenset({"schedule", "workflow_dispatch", "workflow_run"})
 
 
 def title_for(workflow: str) -> str:
