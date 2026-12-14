@@ -33,7 +33,7 @@ dim_aircraft_type     code, name, short_name, manufacturer, ssd_name,
 
 dim_city_market       city_market_id, name
                       -- from T_MASTER_CORD's CITY_MARKET_ID / DISPLAY_CITY_MARKET_NAME_FULL
-                      -- 6,181 distinct city_market_ids (master_coordinate_20260807), of
+                      -- 6,189 distinct city_market_ids (master_coordinate_20261210), of
                       -- which 257 have more than one DISPLAY_CITY_MARKET_NAME_FULL across
                       -- all history -- mostly geopolitical renames ('Aachen, West Germany'
                       -- -> 'Aachen, Germany'; 'Adler/Sochi, U.S.S.R.' -> 'Adler/Sochi,
