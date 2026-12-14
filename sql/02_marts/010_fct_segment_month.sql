@@ -14,10 +14,10 @@
 -- flag off. What it buys is FILE PRUNING: DuckDB can skip whole `year=YYYY` files instead of
 -- opening every one and filtering by content.
 --
--- Measured against the real 3-year warehouse in data/parquet/ (2015-2017), `WHERE year =
--- 2015` reports (EXPLAIN ANALYZE, JSON profiling, DuckDB 1.5.5):
---   hive_partitioning = true:  Total Files Read: 1 (of 3), File Filters: (year = 2015)
---   hive_partitioning = false: Total Files Read: 3,        Filters: year=2015 (row-level only)
+-- Measured against the full 12-year warehouse in data/parquet/ (2015-2026), `WHERE year =
+-- 2015` reports (EXPLAIN ANALYZE, JSON profiling, DuckDB 2.0.1):
+--   hive_partitioning = true:  Total Files Read: 1 (of 12), File Filters: (year = 2015)
+--   hive_partitioning = false: Total Files Read: 12,       Filters: year=2015 (row-level only)
 -- Same result both ways (705,332,563 passengers) -- correctness is identical; only the I/O
 -- differs. See docs/architecture/pipeline.md's M2 section for the full writeup, including
 -- the (separately measured, not applicable to real data today) column-collision behavior:

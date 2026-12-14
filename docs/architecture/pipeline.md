@@ -161,9 +161,9 @@ naming only the warehouse tag (§ Toolchain, the `actions/cache` paragraph).
 pruning, not schema.** `normalize_t100_segment.sql` already casts `raw.YEAR` into the Parquet
 content, independent of the `year=YYYY` directory it lands in, so `year` shows up in
 `fct_segment_month` either way — flipping the flag to `false` does not drop the column.
-Measured against the real 3-year warehouse in `data/parquet/` (`EXPLAIN ANALYZE`, JSON
-profiling, DuckDB 1.5.5): `WHERE year = 2015` reports `Total Files Read: 1` (of 3) with the
-flag on, versus `Total Files Read: 3` with it off — same result (705,332,563 passengers)
+Measured against the full 12-year warehouse in `data/parquet/` (`EXPLAIN ANALYZE`, JSON
+profiling, DuckDB 2.0.1): `WHERE year = 2015` reports `Total Files Read: 1` (of 12) with the
+flag on, versus `Total Files Read: 12` with it off — same result (705,332,563 passengers)
 either way, so the flag buys I/O, not correctness. Separately, a scratch experiment (two
 partition dirs whose content `year` column deliberately disagreed with the directory name)
 showed DuckDB does not error or duplicate the column when the two conflict: there is still
