@@ -422,7 +422,7 @@ def test_the_runtime_stage_copies_only_what_the_allow_list_names():
 
 
 def test_no_python_toolchain_reaches_the_runtime_stage():
-    """CLAUDE.md: `pipeline/` is "Python 3.12 + uv. CI only, never runs in prod." The warehouse
+    """CLAUDE.md: `pipeline/` is "Python 3.14 + uv. CI only, never runs in prod." The warehouse
     stage is a BUILDER and is discarded, so it may hold all of this; `runtime` is what ships.
 
     The allow-list above closes the cross-stage route. This closes the other three, each with
@@ -506,9 +506,9 @@ def _dockerfile_args() -> dict[str, str]:
 
 
 def test_the_images_toolchain_pins_equal_mise_tomls():
-    """`mise.toml` says every runtime is pinned EXACTLY because "a floating 3.12 would silently
-    move to 3.12.13 and quietly invalidate" the reproducibility proof. The Dockerfile restates
-    three of those pins, and until now nothing checked any of them -- the Dockerfile's own
+    """`mise.toml` says every runtime is pinned EXACTLY because a floating minor "would silently
+    move to the next patch and quietly invalidate" the reproducibility proof. The Dockerfile
+    restates three of those pins, and until now nothing checked any of them -- the Dockerfile's own
     comment ("Keep this version equal to mise.toml's node") and image-contract.yml's `mise.toml`
     path entry ("the node pin the Dockerfile's NODE_VERSION must equal") both asserted the
     equality in prose only.

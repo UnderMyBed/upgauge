@@ -245,7 +245,7 @@ drift. CI does the same after every warehouse restore
 they serve and test.
 
 **The toolchain that does it is BUILDER-ONLY, and that is not a preference.** CLAUDE.md:
-`pipeline/` is "Python 3.12 + uv. CI only, never runs in prod." So `uv`, the interpreter,
+`pipeline/` is "Python 3.14 + uv. CI only, never runs in prod." So `uv`, the interpreter,
 `pyproject.toml`, `uv.lock` and `pipeline/` all enter the `warehouse` stage, which is discarded;
 `runtime` stays `node:*-slim` and copies only `upgauge.duckdb` and `data/parquet` out of it.
 
@@ -303,7 +303,7 @@ runs `pipeline.marts` inside the image, so a drift there means the container's m
 by a toolchain no gate in this repo ran under. `uv` arrives by `COPY --from` of its own pinned
 image — `node:*-slim` carries no Python to `pip install uv` with, and a curl-pipe-to-shell is the
 wrong trade for a build that already pins everything else. `UV_MANAGED_PYTHON` makes uv fetch
-the exact CPython rather than resolve `>=3.12,<3.13` against whatever it finds, and
+the exact CPython rather than resolve `>=3.14,<3.15` against whatever it finds, and
 `uv sync --frozen --no-dev --no-install-project` is what pins DuckDB to `uv.lock`'s.
 
 **The `curl`/`tar` layers stay ahead of every `COPY` the rebuild needs.** They depend only on
@@ -334,13 +334,13 @@ dropping `--read-only`.
 figures in this section are bounded by both.**
 
 The first is that the base image is TAG-pinned, not digest-pinned.
-`node:24.19.0-slim` is a moving target: Debian security rebuilds re-push the same tag, so
+`node:26.15.0-slim` is a moving target: Debian security rebuilds re-push the same tag, so
 two `make image` runs from an identical tree can produce different images — the opposite of the
 reproducibility argument the Makefile makes for `WAREHOUSE_TAG` a few lines from it, and it
 invalidates the `.Size` and layer counts below whenever it happens. Accepted deliberately: a digest
 pin freezes out those same security rebuilds until someone bumps it by hand, which is a patching
 policy decision, not a Dockerfile tidy-up. Keep `ARG NODE_VERSION` equal to `mise.toml`'s `node`
-(24.19.0 today) so the container runs the Node the gates ran against. **Open follow-up**, not a
+(26.15.0 today) so the container runs the Node the gates ran against. **Open follow-up**, not a
 finding: if this ever ships behind an SLA, decide digest-pin-plus-renovation versus tag-pin
 explicitly.
 
@@ -670,7 +670,7 @@ running server serving 500s off a wrong cwd — strictly worse, and precisely wh
 override the entrypoint to reproduce that shape at all.
 
 The mechanism runs through the base image, worth knowing before editing either end of it:
-`node:24.19.0-slim` sets `ENTRYPOINT ["docker-entrypoint.sh"]`, and that script falls back to
+`node:26.15.0-slim` sets `ENTRYPOINT ["docker-entrypoint.sh"]`, and that script falls back to
 `exec node "$@"` whenever `command -v "$1"` finds nothing — which is what a relative path from the
 wrong cwd is. The error therefore arrives from node's module resolver, not from `execve`. Give
 `--entrypoint` that same relative path and it fails one step earlier, in `runc`:

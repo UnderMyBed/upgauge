@@ -2,7 +2,7 @@
 name = "upguage-pipeline"
 version = "0.1.0"
 description = "Ingest pipeline for Upgauge — BTS T-100 Domestic Segment. Runs in CI only, never in prod."
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.14,<3.15"
 dependencies = [
     "httpx>=0.28",
     "duckdb>=1.1",
@@ -31,7 +31,7 @@ addopts = "-q --strict-markers"
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]

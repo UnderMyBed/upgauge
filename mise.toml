@@ -2,17 +2,16 @@
 #
 # Versions are EXACT, not floating. The reproducibility gate (`make verify`) proves the
 # Parquet layer and the database byte-identical across two from-scratch builds, and that
-# proof is only as good as the interpreter it was produced with -- a floating "3.12" would
-# silently move to 3.12.13 and quietly invalidate it. Bumping is a deliberate commit that
+# proof is only as good as the interpreter it was produced with -- a floating "3.14" would
+# silently move to the next patch and quietly invalidate it. Bumping is a deliberate commit that
 # re-runs `make verify`, not something that happens while someone's shell resolves a version.
 [tools]
-python = "3.12.12"   # the exact CPython every reproducibility proof to date was produced on
-# Node stays on the 24 LTS line. jsdom 30 declares `^22.22.2 || ^24.15.0 || >=26.0.0`, so
-# 24.13.0 was UNSUPPORTED by it -- npm only warns on EBADENGINE, so the bump's CI run was
-# green with a dependency that did not support the pinned runtime. 26.x is Current, not LTS,
-# until 2026-10; an always-on production box takes the LTS.
-node = "24.19.0"     # floor is jsdom 30's ^24.15.0; next 16 itself needs only >= 20.9.0
-uv = "0.12.0"        # resolves and locks the Python deps; a floating uv can change resolution
+python = "3.14.11"   # the exact CPython every reproducibility proof to date was produced on
+# Node takes the newest LTS line, never Current: the serving box is always-on. The other floor
+# is jsdom's `^22.22.2 || ^24.15.0 || >=26.0.0`, and npm only WARNS on EBADENGINE, so a pin below
+# it goes green in CI with a dependency that does not support the runtime.
+node = "26.15.0"     # 26 is LTS; next 16 itself needs only >= 20.9.0
+uv = "0.13.15"        # resolves and locks the Python deps; a floating uv can change resolution
 
 # The Actions EXPRESSION layer sits above YAML, and this repo had no gate for it: an empty
 # `${{ }}` inside a bash comment in a `run:` block shipped to main unparseable, because every
