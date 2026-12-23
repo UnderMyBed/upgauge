@@ -81,14 +81,14 @@ box its own timer keeps at `:deploy`. `warehouse.yml` polls BTS and publishes th
 `image.yml` builds and gates the container, `promote.yml` moves the tag. `make portability` proves
 the WORKDIR/data contract by breaking it, and is hand-run — no workflow invokes it.
 
-Current gates (`app-smoke`, `image-smoke`, `verify` and `goldens` measured 2026-12-13, `app-check` 2026-12-23,
+Current gates (`image-smoke`, `verify` and `goldens` measured 2026-12-13, `app-check` and `app-smoke` 2026-12-23,
 `portability` 2026-08-09, the rest 2026-08-10; the only counts kept here — history lives in git):
 
 | gate | result |
 |---|---|
 | `make check` | ruff · `actionlint` · pytest. Test total is **generated** — `pipeline/reference/gates.generated.json`, gated by `check-gate-counts`. 65 skip without `data/` |
-| `make app-check` | 2,063 app tests · without a built `upgauge.duckdb` 2,047 are collected, 12 skip, and **668 of the 2,035 that run fail** — collected, run and failed are three different sets, so "N of the total fail" was never the sentence it read as |
-| `make app-smoke` | 853 served-build checks |
+| `make app-check` | 2,175 app tests · without a built `upgauge.duckdb` 2,159 are collected, 12 skip, and **676 of the 2,147 that run fail** — collected, run and failed are three different sets, so "N of the total fail" was never the sentence it read as |
+| `make app-smoke` | 864 served-build checks |
 | `make image-smoke` | the host set less the 10 host-only gap checks (printed as a named three-section block, never as `skip` lines — that shape is `check_dataset`'s), **plus the 1 container-only check** (#162's artifact-level toolchain probe) — three terms, because the two modes now OVERLAP and neither contains the other; each prints the term it is missing — **844, measured 2026-12-13** by `image-contract.yml` on #246 (run 49213163222, job `gate`), and it reconciles against the rule — derived from both logs, not asserted: of the 853 host `ok` lines (`ci.yml` run 49213163113, job `smoke`) exactly 10 sit inside the three `==> gap check:` sections, and the container log's own `==> host-only sections NOT run in container mode (3)` block confirms none of them ran there. #147's two ordering checks are deliberately not dataset-pinned and were confirmed running in the container, not merely inferred from a local `SMOKE_DATASET_PINNED=0` run. Needs Docker plus the pinned release asset — that is `image-contract.yml`'s form, run **unoverridden** on a PR touching the image contract: pinned tag, needles on. `image.yml` runs the same target against the newest release with `SMOKE_DATASET_PINNED=0`, which reports **fewer** — the dataset-pinned checks skip without incrementing |
 | `make portability` | **hand-run, no workflow invokes it** · **zero** served-build checks — three negative cases, each reproducing its own documented failure |
 | `make verify` | 16 Parquet artifacts byte-identical · 10 database objects identical · basemap zero-diff |

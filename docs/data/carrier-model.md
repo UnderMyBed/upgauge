@@ -186,11 +186,11 @@ Default view is **operating carrier**; `mainline_group` is an opt-in toggle.
 
 ---
 
-## 📌 Backlog (v1+): full mainline attribution
+## What is not attributed, and why
 
-The rollup above covers owned and exclusive-contract metal. To attribute the rest:
+The rollup above covers owned and exclusive-contract metal, and nothing else.
 
-- **Shared regionals** (SkyWest-type) need an external join — operator + flight number +
-   date → marketing carrier, via a schedule feed (OAG/Cirium) or the DOT O&D survey. The
-   only honest way to attribute them. Genuine v1+ scope. **No date-ranged map can fix
-   these** — they fly for several mainlines on the same day.
+- **Shared regionals** (SkyWest-type) stay at the operating carrier. They fly for several
+   mainlines on the same day, so **no date-ranged map can attribute them**. Only an external
+   join could: operator + flight number + date → marketing carrier, from a schedule feed
+   (OAG/Cirium) or the DOT O&D survey. T-100 carries neither a flight number nor a day.

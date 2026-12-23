@@ -1150,15 +1150,16 @@ check_not "chart: a route with no gaps claims none (JFK-LAX)" "$BODY" 'no filing
 # PER RENDER, not per page. The chart is drawn once per width band (ChartFit: `fit-wide`,
 # `fit-mid`, `fit-narrow`) and CSS shows one, so the page carries the band three times. Each
 # render is isolated with `between` -- the HTML form `<div class="fit-X">` occurs first for the mix
-# chart (it precedes the heatmap; the flight payload spells it `"className":"fit-X"`), and its
+# chart (it precedes the heatmap and the load-factor chart; the flight payload spells it
+# `"className":"fit-X"`), and its
 # first `</svg>` closes that render's Plot SVG -- and each must hold exactly one piece. A page-wide
 # count of 3 would pass for one render with three pieces and two with none.
-check_re  "chart: the page carries two chart-fit wrappers, mix + heatmap (JFK-LAX)" "$(count "$BODY" '<div class="chart-fit">')" '^2$'
+check_re  "chart: the page carries three chart-fit wrappers, mix + heatmap + load factor (JFK-LAX)" "$(count "$BODY" '<div class="chart-fit">')" '^3$'
 for FIT in wide mid narrow; do
   # The wrapper itself, once per chart: without it `between` returns nothing and the count
   # below reads 0, but this names the cause.
-  check_re "chart: the $FIT render's wrapper is present for both charts (JFK-LAX)" \
-    "$(count "$BODY" "<div class=\"fit-$FIT\">")" '^2$'
+  check_re "chart: the $FIT render's wrapper is present for all three charts (JFK-LAX)" \
+    "$(count "$BODY" "<div class=\"fit-$FIT\">")" '^3$'
   check_re "chart: an ungapped band is ONE path in the $FIT render (JFK-LAX)" \
     "$(count "$(between "$BODY" "<div class=\"fit-$FIT\">" '</svg>')" '<path fill="var(--g5)" d=')" '^1$'
 done
@@ -1174,6 +1175,7 @@ for FIT in wide mid narrow; do
   check_not "chart: no seat area is painted over the COVID label in the $FIT render (JFK-LAX)" \
     "$(between "$REGION" '>COVID — in window on purpose.<' '</svg>')" '<path fill="var(--g'
 done
+check "route: renders the load-factor chart (JFK-LAX)" "$BODY" 'aria-label="Load factor by month, '
 BODY=$(curl -s --max-time 30 "${BASE}/route/ATL-MCO")
 check_dataset check "chart: a route with one gets the derived annotation (ATL-MCO)" "$BODY" 'B757-2 overtakes A321nXLR · 2018'
 
@@ -1195,8 +1197,8 @@ BODY=$(curl -s --max-time 30 "${BASE}/route/HNL-LAS")
 check    "chart: the unfiled months are stated (HNL-LAS)" "$BODY" '6 months with no filings, drawn as gaps rather than interpolated.'
 # Per render, isolated the same way as JFK-LAX's above: every render breaks at the hole.
 for FIT in wide mid narrow; do
-  check_re "chart: the $FIT render's wrapper is present for both charts (HNL-LAS)" \
-    "$(count "$BODY" "<div class=\"fit-$FIT\">")" '^2$'
+  check_re "chart: the $FIT render's wrapper is present for all three charts (HNL-LAS)" \
+    "$(count "$BODY" "<div class=\"fit-$FIT\">")" '^3$'
   check_re "chart: the band BREAKS at them, drawn as two paths in the $FIT render (HNL-LAS)" \
     "$(count "$(between "$BODY" "<div class=\"fit-$FIT\">" '</svg>')" '<path fill="var(--g5)" d=')" '^2$'
 done
@@ -1208,6 +1210,27 @@ done
 check    "route: renders the seats-by-month heatmap" "$BODY" 'aria-label="Seats by month, '
 check_re "route: the heatmap's label states the unfiled months (HNL-LAS)" "$BODY" \
   'aria-label="Seats by month, [^"]* 6 months with no filings\.'
+
+# The load-factor chart (#7) under the heatmap. Its frame is isolated first, by its own class: the
+# page's first `fit-X` is the mix chart's. The monthly line is the only 1.1px stroke in a render,
+# and its group holds one `<path d=` per unbroken run, so the six-month hole makes exactly two. A
+# line drawn across the hole is one path, and every sentence on the page still reads correctly.
+check    "route: renders the load-factor chart (HNL-LAS)" "$BODY" 'aria-label="Load factor by month, '
+LOAD_FACTOR=$(between "$BODY" '<div class="chart loadfactor">' '<div class="ckey">')
+for FIT in wide mid narrow; do
+  REGION=$(between "$LOAD_FACTOR" "<div class=\"fit-$FIT\">" '</svg>')
+  check_re "route: the monthly load-factor line BREAKS at the unfiled months in the $FIT render (HNL-LAS)" \
+    "$(count "$(between "$REGION" 'stroke-width="1.1"' '</g>')" '<path d=')" '^2$'
+done
+# `>` and `<` on both sides: the aria-label and the flight payload carry the same sentence without.
+check    "route: the load-factor key states the unfiled months (HNL-LAS)" "$BODY" \
+  '>6 months with no filings, drawn as gaps.<'
+# Σ passengers / Σ seats, checked against fct_segment_month directly: 87.3199 for the month and
+# 85.6511 over the 12 ending there.
+check_dataset check "route: the load-factor key states the latest month (HNL-LAS)" "$BODY" \
+  '</i>Month · 2026-09 87.32%<'
+check_dataset check "route: the load-factor key states the latest rolling 12 months (HNL-LAS)" "$BODY" \
+  '</i>Rolling 12 months · 2026-09 85.65%<'
 
 # The OTHER branch of the window line, in the served bytes. ATL-CAK filed 67 months, 2015-01 ->
 # 2022-06, and nothing since; the chart is fetched over the full window but can only draw to
@@ -1278,6 +1301,7 @@ check     "airport: the chart SVG is in the served HTML" "$BODY" '<svg role="img
 check     "airport: ramp tokens reach the area fills (lightest)" "$BODY" '<path fill="var(--g0)" d='
 check     "airport: ramp tokens reach the area fills (darkest)"  "$BODY" '<path fill="var(--g5)" d='
 check     "airport: renders the seats-by-month heatmap" "$BODY" 'aria-label="Seats by month, '
+check     "airport: renders the load-factor chart" "$BODY" 'aria-label="Load factor by month, '
 # The positive half of /aircraft's "not by aircraft type" below. An absence check whose needle
 # is served by no page in the app is an absence check that can never fire; this is the page that
 # proves the string exists and reaches the served bytes.
@@ -1397,12 +1421,13 @@ check     "airport?y=nonsense: malformed input is the same named error, not a 50
 # this map's own pixel size is what makes the check a claim about the MAP rather than
 # about any other SVG this page happens to also render.
 #
-# The seats-by-month heatmap (#7) matches that bare `<svg role="img"` too: it mounts under the
-# mix chart on every entity page and its SVG opens with the same two bytes-identical attributes.
-# So each page's "the chart SVG is in the served HTML" check is satisfied by EITHER chart alone.
-# What identifies the MIX chart is the `<path fill="var(--gN)" d=` needles beside it: the heatmap
-# fills `<rect>`s, never a `<path>` with geometry. The heatmap's own presence is its
-# `aria-label="Seats by month, ` needle.
+# The seats-by-month heatmap and the load-factor chart (#7) match that bare `<svg role="img"` too:
+# they mount under the mix chart on every entity page and their SVGs open with the same two
+# bytes-identical attributes. So each page's "the chart SVG is in the served HTML" check is
+# satisfied by ANY of the three alone. What identifies the MIX chart is the
+# `<path fill="var(--gN)" d=` needles beside it: the heatmap fills `<rect>`s, never a `<path>` with
+# geometry, and the load-factor chart's paths are stroked, with no fill of their own. The other two
+# are identified by `aria-label="Seats by month, ` and `aria-label="Load factor by month, `.
 #
 # THE viewBox IS NO LONGER ONE CONSTANT, and that is #123's whole point: the canvas is cropped
 # to the panels a network reaches, so a conterminous page reads `0 12 960 532` while an
@@ -2035,9 +2060,12 @@ check_dataset check "route LIT-MOB: the window line names the filed range" "$BOD
   'chart: 2017-05 → 2024-08'
 # The tick that only exists once the domain is pinned: under the inferred domain the axis stopped
 # at 2021, so no 2024 tick was emitted at all. `>2024<` is a tick label specifically -- the window
-# line and the aria-label both spell the month as `2024-08`, so neither can satisfy this.
-check_dataset check "route LIT-MOB: ...and the axis actually reaches it" "$BODY" '>2024<'
-check_dataset check "route LIT-MOB: ...with the years between it drawn too" "$BODY" '>2022<'
+# line and the aria-label both spell the month as `2024-08`, so neither can satisfy this. Isolated
+# to the mix chart's first render: the heatmap's row labels and the load-factor chart's own ticks
+# carry the same bytes.
+REGION=$(between "$BODY" '<div class="fit-wide">' '</svg>')
+check_dataset check "route LIT-MOB: ...and the axis actually reaches it" "$REGION" '>2024<'
+check_dataset check "route LIT-MOB: ...with the years between it drawn too" "$REGION" '>2022<'
 # The month the legend claims, now inside the frame it is claimed for.
 check_dataset check "route LIT-MOB: the quarantined month it names is on the axis" "$BODY" \
   '1 month filed but wholly quarantined'
@@ -2075,6 +2103,7 @@ check     "carrier: the chart SVG is in the served HTML" "$BODY" '<svg role="img
 check     "carrier: ramp tokens reach the area fills (lightest)" "$BODY" '<path fill="var(--g0)" d='
 check     "carrier: ramp tokens reach the area fills (darkest)"  "$BODY" '<path fill="var(--g5)" d='
 check     "carrier: renders the seats-by-month heatmap" "$BODY" 'aria-label="Seats by month, '
+check     "carrier: renders the load-factor chart" "$BODY" 'aria-label="Load factor by month, '
 check_dataset check "carrier: the page states the chart's own window" "$BODY" 'chart: the full window · 2015-01 → 2026-09'
 # Final whole-branch review, M11 (third of four canonical checks -- see /route's own comment).
 check     "carrier: carries a self-referential canonical link (Task 2)" "$BODY" \
@@ -2385,6 +2414,7 @@ check     "aircraft: the chart SVG is in the served HTML" "$BODY" '<svg role="im
 check     "aircraft: ramp tokens reach the area fills (lightest)" "$BODY" '<path fill="var(--g0)" d='
 check     "aircraft: ramp tokens reach the area fills (darkest)"  "$BODY" '<path fill="var(--g5)" d='
 check     "aircraft: renders the seats-by-month heatmap" "$BODY" 'aria-label="Seats by month, '
+check     "aircraft: renders the load-factor chart" "$BODY" 'aria-label="Load factor by month, '
 # The stack is CARRIERS here, not aircraft types -- this page IS one type, so a type stack would
 # be one band whose shading encodes nothing (system.md § Charts). Built as one template literal
 # for the same reason as the carrier caveats above.

@@ -322,9 +322,8 @@ body { background: var(--panel); color: var(--ink); }
 }
 
 /* ---------- entity header (docs/design/mockups/entity-route.html: .entity/.code/.ename)
-   -- the code + names above the chart and the carrier table. The mockup's remaining chart
-   blocks (the multi-series load-factor lines and the seasonality heatmap) are still unbuilt;
-   the aircraft-mix chart landed in M4c and is styled by `.chart` below. ---------- */
+   -- the code + names above the chart and the carrier table. The page's three
+   charts are styled by `.chart` below. ---------- */
 .entity {
   display: flex;
   align-items: baseline;
@@ -361,7 +360,7 @@ body { background: var(--panel); color: var(--ink); }
 /* ---------- the chart block (docs/design/mockups/entity-route.html: .chart/.chead/.ckey)
    -- the frame around a server-rendered Observable Plot SVG. The chart's own encoding lives
    in the component and in globals.css's --g* ramp above; nothing here is chart-type
-   specific, so the load-factor chart and the seasonality heatmap reuse it unchanged. */
+   specific, so the load-factor chart and the seasonality heatmap share it. */
 .chart {
   margin-bottom: 22px;
 }
