@@ -20,7 +20,7 @@ export interface MixRow {
   month: string;
   code: string;
   label: string;
-  /** NULL, never 0, when every filing behind this (month, band) cell was quarantined. Both
+  /** NULL, never 0, when every filing behind this (month, band) cell was quarantined. All three
    * measures are `SUM(x) FILTER (WHERE NOT is_quarantined)`, and a SUM over zero passing rows
    * returns NULL -- `sql/02_marts/100_fct_route_month.sql:62` states the rule this file was
    * breaking, in its own comment: "do NOT wrap these in COALESCE(..., 0)".
@@ -32,6 +32,8 @@ export interface MixRow {
    * #121. */
   seats: number | null;
   departures: number | null;
+  /** Same NULL rule as `seats`. */
+  passengers: number | null;
 }
 
 /** WHAT THE STACK IS BROKEN DOWN BY, and everything a reader has to be told about that choice.
@@ -163,7 +165,7 @@ export function aircraftMixQuery(
   return {
     grain: "segment",
     dimensions: ["year_month", dimension.key],
-    measures: ["seats", "departures_performed"],
+    measures: ["seats", "departures_performed", "passengers"],
     timeFrom,
     timeTo,
     filters,
@@ -200,6 +202,7 @@ export async function fetchAircraftMix(
       // `Number(null)` is 0 and would reinstate the coercion one line later.
       seats: numOrNull(r.seats),
       departures: numOrNull(r.departures_performed),
+      passengers: numOrNull(r.passengers),
     };
   });
 }
@@ -285,7 +288,7 @@ export interface MonthAxis {
 /** Every month from `from` to `to` inclusive. Arithmetic on the year/month integers rather
  * than on Date: a Date-based walk is one timezone bug away from skipping or repeating a month
  * (the same reason monthStart() in AircraftMixChart is pinned to UTC). */
-function monthSpan(from: string, to: string): string[] {
+export function monthSpan(from: string, to: string): string[] {
   const [fy, fm] = from.split("-").map(Number);
   const [ty, tm] = to.split("-").map(Number);
   const out: string[] = [];

@@ -86,6 +86,7 @@ function rows(
         label: t.label,
         seats: t.seats(month),
         departures: t.departures(month),
+        passengers: t.seats(month),
       })),
     );
 }
@@ -566,7 +567,7 @@ describe("the chart names WHICH absence each month is", () => {
    * is the wholly-quarantined shape: filed, and nothing about it can be stated. */
   function wholly(): MixRow[] {
     return FLEET.map((r) =>
-      r.month === QUARANTINED_MONTH ? { ...r, seats: null, departures: null } : r,
+      r.month === QUARANTINED_MONTH ? { ...r, seats: null, departures: null, passengers: null } : r,
     );
   }
 
@@ -575,7 +576,7 @@ describe("the chart names WHICH absence each month is", () => {
     const target = FLEET.find((r) => r.month === QUARANTINED_MONTH)!.code;
     return FLEET.map((r) =>
       r.month === QUARANTINED_MONTH && r.code === target
-        ? { ...r, seats: null, departures: null }
+        ? { ...r, seats: null, departures: null, passengers: null }
         : r,
     );
   }
@@ -655,8 +656,8 @@ describe("the drawn x axis spans the window the chart claims", () => {
     const filed = ["2023-01", "2023-02", "2023-03", "2023-04", "2023-05", "2023-06"];
     const rows: MixRow[] = filed.flatMap((month): MixRow[] =>
       month === "2023-06"
-        ? [{ month, code: "442", label: "442", seats: null, departures: null }]
-        : [{ month, code: "614", label: "614", seats: 1000, departures: 5 }],
+        ? [{ month, code: "442", label: "442", seats: null, departures: null, passengers: null }]
+        : [{ month, code: "614", label: "614", seats: 1000, departures: 5, passengers: 1 }],
     );
     const container = chart(rows);
     // The legend claims it, so the axis must contain it.
@@ -681,6 +682,7 @@ describe("the drawn x axis spans the window the chart claims", () => {
       label: "614",
       seats: 1000,
       departures: 5,
+      passengers: 1,
     }));
     const container = chart(rows);
     const svg = svgOf(container);
