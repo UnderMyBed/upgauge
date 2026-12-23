@@ -61,7 +61,7 @@ export function buildLoadFactorPlotConfig(
       ...covidRect(covid),
       ...lineMarks(s.monthly, { stroke: "var(--ink-3)", strokeWidth: 1.1, r: 1.6 }),
       ...lineMarks(s.rolling, { stroke: "var(--ink)", strokeWidth: 2.2, r: 2.4 }),
-      ...covidLabel(covid),
+      ...covidLabel(covid, { width: layout.width, first: s.first, last: s.last }),
     ],
   };
 }

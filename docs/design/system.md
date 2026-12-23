@@ -647,7 +647,10 @@ below — it binds every time-series mark, not only lines.
   over all of them (solo columns included), at the frame's bottom, haloed in `--panel` (stroke 3,
   painted under the glyphs) so it reads over the darkest band. Plot paints marks in array order,
   so a label listed with its band is covered wherever the subject filed seats and shows only
-  through unfiled months.
+  through unfiled months. **The whole label stays inside the frame:** it is centred on the band
+  where that fits, and otherwise sits against the frame edge it would have crossed. A span that
+  starts or ends inside COVID puts the band against an edge, where a centred label is cut off or
+  covers a y tick.
 - **Annotations must be derived, never hand-written.** The mockup's *"A321 overtakes
   737-800 · 2018"* is computed from the yearly mix (2017: 84% vs 15%; 2018: 51% vs 48%). A
   hand-typed annotation rots silently the first month the data moves.

@@ -47,13 +47,16 @@ export const MIX_LAYOUTS: Record<Fit, MixLayout> = {
   narrow: { width: FIT_VIEW_W.narrow, height: 224, marginTop: 40, xTicks: "3 years", lineWidth: 12 },
 };
 
-/** Wrap options for the crossover annotation, where the layout asks for wrapping. `monospace` makes
- * Plot measure the line in the mono metrics the root style draws it in; the family is restated
- * because `monospace: true` would otherwise default the mark to the generic `monospace` face. */
+/** Wraps a text mark at `lineWidth` ems. `monospace` makes Plot measure the line in the mono
+ * metrics the root style draws it in; the family is restated because `monospace: true` would
+ * otherwise default the mark to the generic `monospace` face. */
+function wrapAt(lineWidth: number): Record<string, unknown> {
+  return { lineWidth, monospace: true, fontFamily: "var(--font-mono)" };
+}
+
+/** Wrap options for the crossover annotation, where the layout asks for wrapping. */
 function wrap(layout: MixLayout): Record<string, unknown> {
-  return layout.lineWidth === undefined
-    ? {}
-    : { lineWidth: layout.lineWidth, monospace: true, fontFamily: "var(--font-mono)" };
+  return layout.lineWidth === undefined ? {} : wrapAt(layout.lineWidth);
 }
 
 /** `--panel-2` across 2020-03 -> 2021-06 (docs/design/system.md, "COVID is drawn, not
@@ -63,6 +66,9 @@ function wrap(layout: MixLayout): Record<string, unknown> {
 export const COVID_FROM = "2020-03";
 export const COVID_TO = "2021-06";
 const COVID_LABEL = "COVID — in window on purpose.";
+/** Units, at the 10-unit text size Plot's root sets: IBM Plex Mono advances 0.6em a character. */
+const FONT_SIZE = 10;
+const COVID_LABEL_W = COVID_LABEL.length * 0.6 * FONT_SIZE;
 
 /** The z value for the Other bucket. Two leading underscores because the real z values are
  * warehouse ids -- zero-padded BTS `AIRCRAFT_TYPE` digit strings ('079') under the default
@@ -165,14 +171,32 @@ export function covidRect(covid: CovidBand | null): Plot.Markish[] {
 
 /** Foreground: a chart lists this after its data marks, which would otherwise cover it (#213).
  * Bottom of the frame, because the crossover annotation owns the top. Haloed in the panel colour,
- * stroke painted under the glyphs, so it reads over the darkest band. */
-export function covidLabel(covid: CovidBand | null): Plot.Markish[] {
+ * stroke painted under the glyphs, so it reads over the darkest band.
+ *
+ * Centred on the band, unless that would cross a side of the frame: a span that starts or ends
+ * inside COVID puts the band against an edge, and the label would be cut off there or cover a y
+ * tick. It then sits against that edge. A frame narrower than the label wraps it. */
+export function covidLabel(
+  covid: CovidBand | null,
+  { width, first, last }: { width: number; first: string; last: string },
+): Plot.Markish[] {
   if (covid === null) return [];
+  const t = midpoint(covid.covidFrom, covid.covidTo);
+  const frame = width - MARGIN.left - MARGIN.right;
+  const from = monthStart(first).getTime();
+  const centre = ((t.getTime() - from) / (monthStart(last).getTime() - from)) * frame;
+  const half = Math.min(COVID_LABEL_W, frame) / 2;
+  const place =
+    centre < half
+      ? { frameAnchor: "bottom-left" as const }
+      : centre > frame - half
+        ? { frameAnchor: "bottom-right" as const }
+        : { x: "t", frameAnchor: "bottom" as const };
   return [
-    Plot.text([{ t: midpoint(covid.covidFrom, covid.covidTo) }], {
-      x: "t",
+    Plot.text([{ t }], {
+      ...place,
+      ...(COVID_LABEL_W > frame ? wrapAt(frame / FONT_SIZE) : {}),
       text: () => COVID_LABEL,
-      frameAnchor: "bottom",
       dy: -4,
       fill: "var(--ink-2)",
       stroke: "var(--panel)",
@@ -376,7 +400,7 @@ export function buildMixPlotConfig(
       ...covidRect(covid),
       area(runPoints, {}),
       ...(soloPoints.length === 0 ? [] : [area(soloPoints, { stroke: "k", strokeWidth: 1.5 })]),
-      ...covidLabel(covid),
+      ...covidLabel(covid, { width: layout.width, first, last }),
       ...(crossover === null || crossoverAt === null
         ? []
         : [
