@@ -38,9 +38,8 @@ import { filterDimFromPath } from "@/lib/pivot/builder";
  * first of them a 2.4 MB document costing ~45 ms of DuckDB. Cloudflare's default cache key
  * includes the full query string, so `?x=1..N` mints an unbounded family of distinct entries,
  * each one a guaranteed origin miss -- against the exact cost model the CDN exists to protect
- * (docs/architecture/hosting.md § "The actual cost control is caching, not the tier"). That
- * document's § "The gap" already recorded this for `/sitemap.xml` alone, and said nothing
- * guarded the family; it was in fact every path the proxy gates. `/api/pivot` is one more
+ * (docs/architecture/hosting.md § "The actual cost control is caching, not the tier"). It
+ * was every path the proxy gates. `/api/pivot` is one more
  * cacheable path -- its own successes take the same 30-day `PROJECT_CACHE` -- and it was
  * not exempt from the disease either, only from the unknown-key symptom: its handler answered an
  * unknown key with 400, but `splitPairs` skips an empty chunk, so `?<valid permalink>&`, `&&`,

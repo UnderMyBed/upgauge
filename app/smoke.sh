@@ -137,9 +137,8 @@ CACHE_EXPECTED="public, s-maxage=2592000, stale-while-revalidate=86400"
 # M5 Task 7, Part B split proxy.ts's one 30-day CACHE constant into two: /api/pivot (its own
 # route.ts, untouched) and, as of M5 Task 8, /sitemap.xml and /robots.txt keep CACHE_EXPECTED
 # above; /explore and all four entity pages (/route, /airport, /carrier, /aircraft) -- both
-# their 200s and their 308s -- get the shorter HTML_CACHE instead (docs/architecture/hosting.md
-# § "The gap": bounding a 5xx's cache exposure to an hour rather than a month, since the
-# route-handler fix that would have closed the gap outright turned out not to be reachable).
+# their 200s and their 308s -- get the shorter HTML_CACHE instead (proxy.ts's
+# own doc comment on that constant says why).
 #
 # This file's own checks did NOT move when proxy.ts's constant did -- Task 7 touched proxy.ts
 # and proxy.test.ts but not this file, so every HTML-page Cache-Control check below was
@@ -3456,8 +3455,8 @@ check "bounds: ...under the project's 30-day header"           "$HDRS" "$CACHE_E
 #   /explore   f=route:99999999999-99999999999  500  public, s-maxage=3600, ...
 #   /api/pivot (each of the above)              500  no-store, {"error":"internal error"}
 #
-# A CACHED 500 on the most expensive page here, for one unauthenticated GET -- and the first
-# instance of § "The gap" reachable against a HEALTHY database, by URL alone. /api/pivot is NOT
+# A CACHED 500 on the most expensive page here, for one unauthenticated GET, reachable
+# against a HEALTHY database by URL alone. /api/pivot is NOT
 # a cache exposure (its handler owns no-store); there it is an opaque 500 where a named 400 belongs.
 #
 # THREE THINGS THESE CHECKS EXIST TO PIN, each a bug a plausible fix still ships:
@@ -3958,7 +3957,7 @@ check    "home: the sample still selects the four measures its prose promises" \
 # file's whole reason for existing requires. Whole-branch review handed this back explicitly:
 # the claim motivating Task 7 -- "a served build pointed at a database missing a catalog view now
 # returns /explore no-store instead of hosting.md's originally-measured 30-day-cached 500" -- was
-# asserted in that task's report and in hosting.md's own "The gap" section, but never re-proven
+# asserted in that task's report, but never re-proven
 # against an actual served build the way the ORIGINAL measurement (before the fix) was taken.
 #
 # Reproduces hosting.md's own method: drop `meta_pivot_dimensions` from a COPY of the database
@@ -4045,27 +4044,9 @@ fi
 #     Part A fix (proxy.ts's own comment: "gate on isDataLayerHealthy() regardless of how closed
 #     the slug set is").
 #
-#     MEASURED, against a served build, and the reason this section exists rather than restating
-#     task-8-brief.md's own claim: dropping `mart_route_health` alone leaves `loadAllowlist()`
-#     healthy, so the proxy commits to HTML_CACHE BEFORE WatchPresetView's runPreset() ever runs
-#     -- and the page then throws. The response is a 500 WITH the cacheable HTML_CACHE header,
-#     not without one. That is the OPPOSITE of what a first draft of this task assumed (a
-#     database "missing mart_route_health" 5xxing "without a cacheable Cache-Control") -- and it
-#     is exactly CLAUDE.md's already-documented, NOT-closed "residual 5xx cache gap" (M6 backlog
-#     item 3: "a page-specific throw whose proxy resolution already succeeded ... is still
-#     cached for up to an hour"), now shown to cover /watch/gauge too, not only /route and the
-#     other three entity pages. Confirmed as the narrow cause, not guessed: dropping
-#     `meta_pivot_dimensions` INSTEAD (leaving `mart_route_health` intact) correctly 500s
-#     `/watch/gauge` under `no-store` -- the same probe that closes the gap for /explore closes
-#     it here too, for the ONE failure mode it actually covers.
-#
-#     This section therefore asserts the REAL, measured behaviour -- a cacheable 500 -- as a
-#     known, open gap, the same way this file would assert any other true-but-unwanted fact
-#     about a served build. It is not a regression to "fix" in this task (Files: this task
-#     touches `app/smoke.sh` and docs only); closing it would mean giving `isDataLayerHealthy()`
-#     a `mart_route_health`-specific probe of its own, which is exactly the kind of DB round trip
-#     `/route`'s own gap ("The gap", docs/architecture/hosting.md) was left open rather than pay
-#     on every request.
+#     So the probe passes, the proxy commits to HTML_CACHE, and the page then throws. The 500 must
+#     still go out `no-store`, which only app/src/instrumentation.ts can do. Without it this
+#     response is a 500 carrying HTML_CACHE. docs/architecture/hosting.md § "A 5xx is never cached".
 # Container mode: skipped, for the same reason as the gap check above -- own broken-database
 # COPY, own short-lived `next start`, no container-specific coverage. Printed, not silent.
 if [ "$SMOKE_MODE" != "container" ]; then
@@ -4102,11 +4083,9 @@ else
     CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "${GAP_BASE2}/watch/gauge")
     HDRS=$(curl -s -o /dev/null -D - --max-time 15 "${GAP_BASE2}/watch/gauge")
     check "gap: /watch/gauge 5xxs against a database missing mart_route_health" "$CODE" '500'
-    # The residual gap, asserted as what IS true rather than what the brief first guessed:
-    # this 500 goes out WITH the cacheable header, because isDataLayerHealthy() never touches
-    # mart_route_health. `check`, not `check_not` -- the positive claim is the finding.
-    check "gap: ...and it is NOT declined -- HTML_CACHE ships on a 500 (the open gap)" \
-      "$HDRS" "$HTML_CACHE_EXPECTED"
+    # The full header line: Next's own force-dynamic fallback also contains `no-store`.
+    check "gap: ...and the 500 is no-store, not the HTML_CACHE the proxy committed" \
+      "$HDRS" "Cache-Control: no-store"
   fi
   kill "$GAP_PID2" 2>/dev/null; wait "$GAP_PID2" 2>/dev/null; GAP_PID2=
   kill_port "$GAP_PORT2"
@@ -4122,25 +4101,15 @@ fi
 #     dim_airport too, for id/code/name -- lookup_airport_by_code.sql, lookup_airport_code_
 #     exists.sql), which proxy.ts's own `isCacheable` call already wraps in a try/catch that
 #     declines the cache on ANY failure -- so a whole-view break would produce the ALREADY-
-#     handled case (a no-store 500), not the residual gap this section exists to demonstrate.
+#     handled case (a no-store 500), not the throw-after-the-header this section exists to cover.
 #     Dropping ONLY the coordinate columns (map_airport_coords.sql selects `lat`/`lon`; neither
 #     entity-resolution query does) leaves slug resolution -- and therefore proxy.ts's
 #     cacheability decision -- completely healthy, so `isCacheable` commits to HTML_CACHE, and
 #     ONLY THEN does `fetchAirportNetwork`'s own query throw, inside the page, after the header
 #     is already written.
 #
-#     MEASURED, against a served build (`next start` needs no rebuild for this -- the broken
-#     copy is swapped in at runtime via UPGAUGE_DB, exactly like sections 15/16 above): the
-#     response is a 500 WITH the cacheable HTML_CACHE header, not without one -- the EXACT same
-#     shape section 16 measured for /watch/gauge against a missing mart_route_health, now
-#     reached by the map path via a DIFFERENT table/columns and a DIFFERENT page.
-#     `isDataLayerHealthy()` only ever probes `loadAllowlist()` (meta_pivot_dimensions /
-#     meta_pivot_measures); it has never had anything to do with dim_airport's coordinates, so
-#     this was not a regression Task 8 introduced -- it is CLAUDE.md's already-documented
-#     "residual 5xx cache gap" (backlog item 3), now confirmed to reach a THIRD page family (the
-#     four entity pages generally, /watch/gauge specifically, and now the map on /airport/<code>
-#     specifically) via a THIRD distinct cause. Not fixed here (Files: this task touches
-#     app/smoke.sh and docs only) -- see docs/architecture/hosting.md § "The gap".
+#     The second page family for instrumentation.ts's rule, reached through a different table: the
+#     500 must be `no-store` although the proxy already committed HTML_CACHE.
 #
 #     `/route/JFK-LAX` is curled alongside as a sanity check that this break is scoped to the
 #     coordinate columns and not the whole dim_airport view: that page also resolves airport
@@ -4181,10 +4150,8 @@ else
     CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "${GAP_BASE3}/airport/ORD")
     HDRS=$(curl -s -o /dev/null -D - --max-time 15 "${GAP_BASE3}/airport/ORD")
     check "gap: /airport/ORD 5xxs against a database missing dim_airport's lat/lon" "$CODE" '500'
-    # The residual gap, asserted as what IS true rather than a hoped-for fix: `check`, not
-    # `check_not` -- the positive claim (a cacheable 500) is the finding.
-    check "gap: ...and it is NOT declined -- HTML_CACHE ships on a 500 (the open gap)" \
-      "$HDRS" "$HTML_CACHE_EXPECTED"
+    check "gap: ...and the 500 is no-store, not the HTML_CACHE the proxy committed" \
+      "$HDRS" "Cache-Control: no-store"
     # The scope check: this break must NOT reach a page that resolves airport codes but never
     # reads their coordinates, or the section would be claiming a wider break than it made.
     CODE_ROUTE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "${GAP_BASE3}/route/JFK-LAX")

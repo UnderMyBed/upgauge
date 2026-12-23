@@ -170,11 +170,8 @@ Cache-Control: public, s-maxage=2592000, stale-while-revalidate=86400
 Cache-Control: public, s-maxage=3600, stale-while-revalidate=86400
 ```
 
-Not a stylistic choice: § "The gap" below measures why — a 5xx from a page carries whichever
-`Cache-Control` the proxy already committed to before the page ran, and a route-handler entry
-point that could catch that and set its own header per outcome turned out to be unreachable for
-this Next version without discarding the page. The shorter value is `proxy.ts`'s `HTML_CACHE`
-constant, bounding that exposure to an hour instead of a month rather than closing it outright.
+The value is `proxy.ts`'s `HTML_CACHE` constant, short because these pages read live warehouse
+state per request. A 5xx never carries it: § "A 5xx is never cached".
 
 With Cloudflare's free tier in front, near-zero repeat traffic touches the box regardless —
 `stale-while-revalidate` keeps serving from the edge while either value revalidates.
@@ -793,11 +790,8 @@ being invisible to whoever added a route:
 > every preset page still runs a live `mart_route_health` query, so the branch also gates on
 > `isDataLayerHealthy()`, the same probe `/explore` and `/sitemap.xml`/`/robots.txt` use.**
 > Skipping that probe because the slug set is static is exactly the mistake `/sitemap.xml` made
-> once already (§ "The gap" below, fix wave F4) — "it takes no user input" was true there too,
-> and it still 500ed under a 30-day public cache. Declining the cache when the probe fails costs
-> a cache miss; skipping the probe costs a 500 pinned in a shared cache for up to an hour
-> (`HTML_CACHE`'s window, since `/watch` reads live warehouse state the way `/explore` does, not
-> a fixed catalog query the way `/sitemap.xml`/`/robots.txt` do). An unknown preset — `known`
+> once already: "it takes no user input" was true there too, and it still 500ed under a 30-day
+> public cache. The probe is the first line and § "A 5xx is never cached" the second. An unknown preset — `known`
 > false — is `no-store` regardless of the probe, same as every other 404 in this file.
 >
 > **`/explore/filter/:dim` (epic #6) is the fifth carve-out, and its cacheability takes TWO
@@ -813,7 +807,7 @@ being invisible to whoever added a route:
 > `/explore/filter/aircraft_type` at `k=route`, a page that 404s because T-100 files no aircraft
 > type on a route-grain row. Both are the "cacheability is an AND of two allow-lists, never a
 > negation" rule the `/airport` and `/carrier` branches already state. The route runs a live
-> pivot after the header is committed, so it joins § "The gap" below rather than closing it.
+> pivot after the header is committed; § "A 5xx is never cached" is what covers a throw there.
 >
 > **A route can be *structurally* wrong — missing a required page-level export, not merely a
 > `QUERY_ROWS` row — and stay invisible to every gate but one.** `app/src/app/sitemap.ts` and
@@ -1181,8 +1175,7 @@ asserts both the value that ships and the absence of the framework's.
 **`HTML_CACHE`, not `PROJECT_CACHE`.** A card runs the same live warehouse reads its page does —
 `dataAsOf()`, a `runPivot()` and `fetchAircraftMix()`, out of `lib/entityFacts.ts` by design, so
 the card's numbers cannot disagree with the page's. That is exactly the per-request-resolution
-risk `HTML_CACHE`'s shorter `s-maxage` exists to bound (§ The gap: the proxy commits a header
-before the route runs, so a throw afterwards still ships whatever was chosen). `PROJECT_CACHE`
+risk `HTML_CACHE`'s shorter `s-maxage` exists to bound. `PROJECT_CACHE`
 is for `/sitemap.xml` and `/robots.txt`, which run fixed catalog queries and carry none of it.
 
 **The four rows are one loop, and `/airport` is in it.** What pulls `/airport` out of
@@ -1905,7 +1898,7 @@ Two consequences worth stating plainly:
 
 ### What this does not close
 
-Written in the same idiom as § The gap, and for the same reason: a permanent doc that reads as if
+A permanent doc that reads as if
 `/explore` were finished is worse than one that names what is left.
 
 **Every key but `f` is closed; `f` is narrowed, not closed.** `t`'s months and their ordering,
@@ -2558,217 +2551,55 @@ either hop. The family is unbounded in cardinality and flat in cost, which is th
 `/_next/` already had when it was left outside `rate-limit.json`, so nothing about that exclusion
 changes here.
 
-### The gap: a **5xx** still gets a long-cached header
+### A 5xx is never cached
 
-CLAUDE.md's rule is *"404s get `no-store`"* and that is deliberately narrow. **A 500 does
-not.** The proxy resolves the pair, writes the long cache, and only then does the page throw
-— `dataAsOf()`, `loadAllowlist()`, `runPivot()`, or an OOM. Measured against a served build
-pointed at a deliberately broken database, **before** the probe below:
+**`proxy.ts` commits a `Cache-Control` before the page runs, so it cannot know the page will
+throw.** A proxy cannot read the downstream status, and a Server Component cannot set a response
+header. RFC 9111 § 3 lets a shared cache store a 500 that carries an explicit `s-maxage`, so left
+there a page that throws after its proxy-side lookup succeeded is a publicly cached 500.
 
-| URL | Status | `Cache-Control` |
-|---|---|---|
-| `/route/JFK-LAX` (catalog view missing) | **500** | `public, s-maxage=2592000, stale-while-revalidate=86400` |
-| `/explore?…` (same) | **500** | `public, s-maxage=2592000, stale-while-revalidate=86400` |
-| `/api/pivot?…` (same) | 500 | `no-store` — the handler owns its own header |
-| `/route/ZZZZ-LAX` (same) | 404 | `no-store` — unaffected |
+**`app/src/instrumentation.ts` closes it at the response.** Next calls `register()` once per
+server process, and `lib/noStoreOn5xx.ts` wraps `ServerResponse.prototype.writeHead` so any status
+of 500 or above goes out as `no-store`, replacing whatever was set before. `writeHead` is the one
+place that knows the final status while headers are still writable. It is plain Node inside the
+app, so `docker run` anywhere behaves the same; an edge rule keyed on status would not travel.
+Measured on a served build against broken database copies, healthy pages keeping `HTML_CACHE`:
 
-RFC 9111 § 3 lets a shared cache store a 500 that carries an explicit `s-maxage`, so this was
-a real exposure on the headline SEO-canonical URL, not a technicality.
+| URL | Break | Status | Without the hook | With it |
+|---|---|---|---|---|
+| `/watch/gauge` | `mart_route_health` dropped | 500 | `public, s-maxage=3600, stale-while-revalidate=86400` | `no-store` |
+| `/airport/ORD` | `dim_airport` without `lat`/`lon` | 500 | the same | `no-store` |
 
-**A broken database is not the only way in.** Every row above needs one; the `f` axis does not.
-A filter value that cannot be cast to its dimension's column type — `f=op_airline_id:2T%20%281%29`,
-`f=distance_group:99999`, `f=route:99999999999-99999999999` — decodes cleanly, passes every
-origin-side bound, and throws inside DuckDB at execution time, against a **completely healthy
-database**, from one unauthenticated GET. `proxy.ts` disclaims exactly this case in
-`isExploreCacheable`'s own comment (*"NOT extended to `runPivot()` throwing after `decode()` has
-succeeded"*), and it is the reason a filter value is type-checked at render time rather than left
-to the query: the check runs inside `decode()`, which the proxy already calls, so the throw moves
-from `runPivot()` to `decode()` and the header becomes `no-store` before it is ever written.
-§ "What this does not close" carries the per-type measurements; `app/smoke.sh` § 15b pins the
-behaviour on a served build.
+`app/smoke.sh`'s gap checks assert both on every run. The unit test drives a real `http` server
+through both ways a response can start.
 
-**This is not fixable from the proxy alone.** The same shape is true of `/explore` and of every
-entity page: the proxy cannot see the downstream status, and (see below) a Server Component
-genuinely cannot set a response header — there is no place left that knows both "this is a 5xx"
-and "headers are still writable" the way `/api/pivot`'s route handler does, unless a page ALSO
-becomes a route handler, which Part B below tried and could not do without discarding the page.
+**What it cannot reach is a throw after the headers are sent.** That response is a 200 on the wire.
+It takes a streamed boundary to produce one, and this app has no `loading.tsx` and no `Suspense`;
+adding either to a cached page reopens the question for that page.
 
-**All four entity pages carry it, and the exposure scales with how many ways a page can
-throw.** `/airport` is the widest: its proxy resolution succeeds first and it runs three pivots
-after that, each a way to throw under a header already committed. Collapsing it from six pivots
-to three (the either-endpoint filter, above) narrowed that exposure without closing it — three
-ways instead of six, not zero. What follows is as much of this as is honestly closeable: Part A,
-plus a fallback that bounds every page's exposure window to an hour rather than a month, since
-the full fix (Part B) is not reachable at all.
+**A `route.ts` beside the page is not an alternative.** Next refuses the build
+(`Conflicting route and page at /route/[pair]`), and a handler that replaced the page would lose
+layouts, `notFound()` and the RSC payload.
 
-**Part A: `/explore`'s missing probe, closed.** Every entity page already
-runs a real query (`resolve()`) before choosing a header, and already caught its own exception
-— `isCacheable`'s `catch { return false; }` is what makes
-`/route`, `/airport`, `/carrier` and `/aircraft` decline the cache when their
-own proxy-side lookup throws. **`/explore` was the one branch that ran no query at all** — it
-set the long cache unconditionally, with nothing to catch because nothing was attempted. That
-is precisely why the table above shows `/explore?…` 500ing under a long-cache header: the
-DB was broken (a missing catalog view), but the proxy's `/explore` branch never asked it
-anything.
+**The proxy still probes before it commits a header.** `/explore`, `/watch`, `/sitemap.xml` and
+`/robots.txt` gate on `isDataLayerHealthy()` or a wider probe, and each entity row's own `resolve()`
+declines the cache when it throws. Those also decide cacheability for pages that answer 200 or 404,
+which the hook never touches. A static slug set is not a reason to skip one: every `/watch` preset
+runs a live `mart_route_health` query.
 
-The fix (`app/src/proxy.ts`'s `isDataLayerHealthy()`) gives `/explore` the same shape as an
-entity row: call `loadAllowlist()` — exactly what `ExploreView` calls first, before its own
-try/catch, which wraps only `decode()`+`runPivot()` — and default to `no-store` if it throws.
-Pinned by `app/src/proxy.test.ts`'s *"does not long-cache /explore when the proxy's own
-data-layer probe throws"*, which mocks `loadAllowlist` to reject (same partial-mock shape as
-`route.test.ts`/`page.test.tsx`, since this codebase has no fakes for the database itself).
-Mutation-verified: changing the new `catch` to fall through to `true` (cacheable) turns that
-one test red and no other — the untouched *"sets the project's Cache-Control on /explore"*
-test, which runs the same code path against the real, healthy database, stays green under the
-same mutant, which is what proves the new test isn't vacuous.
+**A filter value that cannot be cast** — `f=op_airline_id:2T%20%281%29`, `f=distance_group:99999` —
+decodes cleanly and would throw inside DuckDB against a healthy database, from one GET. It is
+type-checked in `decode()` so it renders as a refusal, not a 500. § "What this does not close" has
+the per-type measurements; `app/smoke.sh` § 15b pins it.
 
-**What Part A does not, and by construction cannot, cover: a page-specific throw whose proxy
-resolution already succeeded.** `resolveRoutePair`/`resolveAirportCode`/`resolveCarrier`/
-`resolveAircraftSlug` each check dimension-table presence (`dim_airport`, `dim_carrier`,
-`fct_segment_month`), not the pivot catalog — so a database broken by removing, say,
-`mart_route_health` rather than `meta_pivot_dimensions` leaves every entity row's `resolve()`
-succeeding while the page's own pivot still throws downstream, still under the long cache.
-`/explore`'s own probe has the identical shape of blind spot one level up: `loadAllowlist()`
-succeeding says nothing about `dataAsOf()` or `runPivot()`, which the page calls afterward.
-Part A is a fail-safe on the query the proxy *already runs* (plus the one new query `/explore`
-needed to have *a* query at all) — it was never going to be able to predict every way a page
-can fail after its own resolution succeeds. That is what Part B evaluated: whether a
-route-handler entry point, which owns its own `Response` and can catch what the page itself
-throws, is small enough to ship for at least one page.
+**`HTML_CACHE` is one hour where `PROJECT_CACHE` is 30 days** because these pages read live
+warehouse state on every request, so a page cached just before a deploy corrects itself within the
+hour.
 
-**Part B: the route-handler entry point, spiked and rejected — for a structural
-reason, not a hard-to-reach one.** The plan was `/route/<pair>`, the simplest of the four entity
-pages: give it a `route.ts` that runs the same resolution and rendering `page.tsx` does, catches
-whatever throws, and returns a `Response` with its own per-outcome `Cache-Control` — closing the
-gap completely for at least one page, the way `/api/pivot` already does for JSON.
-
-**Measured, not reasoned about: it cannot be done for this page, full stop, and the reason is
-Next 16 itself.** The obvious first shape — add `app/src/app/route/[pair]/route.ts` alongside
-the existing `page.tsx`, so the page tree keeps rendering exactly as it does today and the
-handler only wraps it — does not build:
-
-```
-$ next build   # app/src/app/route/[pair]/route.ts added, page.tsx untouched
-Build error occurred
-Error: Turbopack build failed with 1 errors:
-./src/app
-An issue occurred while preparing your Next.js app
-Conflicting route and page at /route/[pair]: route at /route/[pair]/route and page at /route/[pair]/page
-```
-
-Next's own docs say the same thing in prose (`node_modules/next/dist/docs/01-app/01-getting-started/15-route-handlers.md`):
-*"Route Handlers can be nested anywhere inside the `app` directory... But there **cannot** be a
-`route.js` file at the same route segment level as `page.js`."* This is not a build
-misconfiguration to work around — it is Next's routing table rejecting an ambiguous request
-target, the same category of hard rule as "no two `page.js` at one segment."
-
-**The only other shape — delete `page.tsx` and hand-render its tree from `route.ts`** — was ruled
-out by the task's own exit condition before it was ever coded: a Route Handler is not part of
-Next's page-rendering pipeline at all. Route Handlers are, in Next's own words, *"the equivalent
-of API Routes"* (same doc) — they return a bare `Response`, with no access to a `layout.js`
-ancestor, to `next/navigation`'s `notFound()`/`permanentRedirect()` (both throw a
-digest-encoded error that only the page-rendering pipeline's error boundary interprets; a route
-handler has no such boundary), to React Server Component streaming, or to the RSC flight payload
-`AircraftMixChart` and every other Server Component on this page depend on being part of
-(`docs/architecture/hosting.md` § "The SVG is emitted twice per response" — that duplication IS
-the flight payload, and a route handler emits neither copy). Reimplementing all of that inside a
-`route.ts` is not "the route-handler entry point catches a page-specific throw" — it is a second
-rendering pipeline, parallel to Next's own, and the task brief's own exit condition rules that
-out directly: *"If it cannot render the existing page tree without giving up layouts, streaming,
-or the RSC payload... stop and take the fallback."* Both are given up by construction, not by a
-weak implementation — so the second shape was never attempted, and per the brief's own scope
-rule ("the spike may touch that one page and no other"), reaching for `layout.tsx` or a
-hand-rolled document shell to claw either property back would itself have been the disqualifying
-"outgrows that one page."
-
-**Exit taken: the fallback.** `app/src/proxy.ts`'s `HTML_CACHE` constant is now
-`public, s-maxage=3600, stale-while-revalidate=86400` (was `s-maxage=2592000`) — applied only to
-the branches this file controls, `/explore` and the four entity pages. `/api/pivot`
-sets its own header in its own route handler and is untouched, still `s-maxage=2592000`. The
-sitemap and `robots.txt` have their own `proxy.ts` branch and get `PROJECT_CACHE`
-(`s-maxage=2592000`), gated behind the same `isDataLayerHealthy()` probe as `/explore` — the
-whole-branch final review found this branch had been left unconditional (see immediately
-below), which was closed in the same fix wave that wrote this paragraph, not left as still-open.
-Mutation-verified in `app/src/proxy.test.ts`: reverting `HTML_CACHE` to the old
-30-day value turns 10 of the file's 33 tests red (every test asserting the exact `Cache-Control`
-string on a 200 or a 308) with the rest — the `no-store` assertions and the pathname/raw-query
-tests — staying green, which is the same "not vacuous" property Part A's mutant demonstrated: the
-tests that should be insensitive to the header's *value* stay insensitive, and the ones that
-should be sensitive to it are.
-
-**Fix wave, final whole-branch review (F4): `/sitemap.xml` and `/robots.txt` reopened this exact
-gap at 30 days, gated behind nothing.** The branch that sets `PROJECT_CACHE` on those two paths
-originally did so unconditionally — no `isDataLayerHealthy()` probe, unlike `/explore`
-immediately above it in the same file, despite `app/src/app/sitemap.ts` running four DuckDB queries via
-`lib/sitemap.ts` (`app/src/lib/sitemap.ts`) and both `parseLastmod` and `dedupeAircraftBySlug`
-throwing by design on malformed input. A broken data layer therefore 500ed `/sitemap.xml` — the
-one URL the entire crawl graph is submitted through — under a 30-day shared-cache header, a
-*worse* exposure than `/explore`'s one-hour `HTML_CACHE` window, not a smaller instance of it.
-Fixed by gating the branch on the same `isDataLayerHealthy()` probe `/explore` already uses;
-pinned by `app/src/proxy.test.ts`'s `it.each(["/sitemap.xml", "/robots.txt"])("does not
-long-cache %s when the proxy's own data-layer probe throws", …)`, same partial-mock shape as
-Part A's own test.
-
-**`/watch`'s branch carries the probe from the start, because F4 above is exactly
-the mistake a static, closed preset set invites a second time.** `/watch/:preset` has no
-`ENTITY_ROUTES` row and no per-request database resolution to fail — `presetBySlug()` is a
-lookup into a fixed four-entry map, not a query — which is precisely the "it takes no user
-input" shape that let F4 ship unconditional. The branch (`proxy.ts`) still gates on
-`isDataLayerHealthy()` regardless, because the allow-list only answers "is this URL
-well-formed", never "is the page about to succeed" — `WatchPresetView` runs a real
-`mart_route_health` query per request, same as `ExploreView`'s pivot. Pinned by
-`app/src/proxy.test.ts`'s `"declines to cache /watch when the data layer is broken"` and its
-`/watch`-index sibling, same partial-mock shape as Part A and F4's own tests. Mutation-verified,
-two mutants against `proxy.ts` alone, `npm test -- proxy` run, then reverted: dropping
-`&& (await isDataLayerHealthy())` turns exactly those two tests red; replacing the whole
-ternary with the unconditional `HTML_CACHE` additionally turns `"gives an unknown preset
-no-store"` red (three total), everything else green.
-
-`/sitemap.xml` is
-`export const dynamic = "force-dynamic"` (`app/src/app/sitemap.ts`), serves roughly 2.4 MB, and
-costs ~45 ms of DuckDB per request under `Promise.all` — measured per query: routes 35.5 ms,
-airports 39.0 ms, carriers 10.2 ms, aircraft 43.6 ms (the four run concurrently, so the total is
-close to the slowest one, not the sum). The CDN cache key includes the query string, so
-`/sitemap.xml?x=N` is an unbounded family of origin hits regardless of the `Cache-Control` value
-on the canonical path — the identical reasoning that earned `/search` its unconditional
-`no-store` rather than a per-outcome header (see the table above). The canonical-query gate
-closes this one (§ One canonical key set per cacheable URL, above): `/sitemap.xml?x=1` is now a
-307 to `/sitemap.xml` under `no-store`, so the family costs a ~200-byte redirect each instead of a
-2.4 MB document and ~45 ms of DuckDB. The `q`-shaped exposure `/search` carries is unchanged and
-unclosable by this mechanism, which is why that route is `no-store` unconditionally rather than
-canonicalised.
-
-**What the fallback actually buys, honestly stated:** the exposure window for a 5xx shrinks from
-up to 30 days to up to 1 hour — origin load stays near zero because `stale-while-revalidate`
-still serves from the edge while it revalidates, and a broken deploy now self-corrects within an
-hour of being fixed rather than within a month. **It does not close the gap.** A 500 minted at
-minute 0 of its hour is still a cached 500 for up to 59 more minutes, on the headline
-SEO-canonical URL, same as before — this is a smaller number, not a different shape of bug.
-CLAUDE.md's "The 5xx cache gap" item should be read against this section, not
-as still-open in its original form: Part A closed one concrete scenario outright (a broken data
-layer that /explore's own probe would catch), and Part B's fallback bounds the rest to an hour
-instead of a month — the residual page-specific-throw case above is what remains, and the three
-things named in the pre-Task-7 version of this section (a route-handler entry point; a per-page
-Cache-Control mechanism, if Next ever grows one; a short `s-maxage`) are now one adopted (the
-short `s-maxage`) and one measured-closed (the route-handler entry point, for this Next version,
-for a page with a server-rendered chart) rather than three open options.
-
-**The "say, `mart_route_health`" example two paragraphs above (§ "What Part A
-does not... cover") from a hypothetical into a measurement, against `/watch/gauge`.** A database
-copy with `mart_route_health` dropped — and `meta_pivot_dimensions`/`meta_pivot_measures`
-untouched — leaves `isDataLayerHealthy()` (which only calls `loadAllowlist()`) reporting
-healthy, so `proxy.ts` commits to `HTML_CACHE` before `WatchPresetView`'s `runPreset()` ever
-touches the missing table. Measured on a served build: **`/watch/gauge` returns `500` with
-`Cache-Control: public, s-maxage=3600, stale-while-revalidate=86400`** — a cacheable 5xx, not a
-declined one. The counterpart mutant (drop `meta_pivot_dimensions` instead, leave
-`mart_route_health` intact) correctly 500s under `no-store`, confirming the gap is specific to
-what `isDataLayerHealthy()` does and does not probe, not a general failure of the branch. Closing
-this fully would mean giving that probe a `mart_route_health`-specific query of its own — the
-identical extra-round-trip-per-request tradeoff already declined for `/route` and the other three
-entity pages, not a new decision this milestone makes differently. `app/smoke.sh`
-asserts the measured behaviour as a known-open gap (§ "gap check: /watch/gauge against a database
-missing mart_route_health"), the same way it does for `/explore` — except
-that one is a gap CLOSED, and this one documents a gap still open.
+`/sitemap.xml` is `force-dynamic`, serves roughly 2.4 MB and costs ~45 ms of DuckDB per request.
+The CDN key includes the query string, so `/sitemap.xml?x=N` would be an unbounded family of origin
+hits; the canonical-query gate makes each a 307 under `no-store` instead (§ One canonical key set
+per cacheable URL).
 
 ## Server-side Observable Plot needs no bundler configuration
 

@@ -81,13 +81,13 @@ box its own timer keeps at `:deploy`. `warehouse.yml` polls BTS and publishes th
 `image.yml` builds and gates the container, `promote.yml` moves the tag. `make portability` proves
 the WORKDIR/data contract by breaking it, and is hand-run — no workflow invokes it.
 
-Current gates (`app-smoke`, `image-smoke`, `app-check`, `verify` and `goldens` measured 2026-12-13,
+Current gates (`app-smoke`, `image-smoke`, `verify` and `goldens` measured 2026-12-13, `app-check` 2026-12-23,
 `portability` 2026-08-09, the rest 2026-08-10; the only counts kept here — history lives in git):
 
 | gate | result |
 |---|---|
 | `make check` | ruff · `actionlint` · pytest. Test total is **generated** — `pipeline/reference/gates.generated.json`, gated by `check-gate-counts`. 65 skip without `data/` |
-| `make app-check` | 2,057 app tests · without a built `upgauge.duckdb` 2,041 are collected, 12 skip, and **668 of the 2,029 that run fail** — collected, run and failed are three different sets, so "N of the total fail" was never the sentence it read as |
+| `make app-check` | 2,063 app tests · without a built `upgauge.duckdb` 2,047 are collected, 12 skip, and **668 of the 2,035 that run fail** — collected, run and failed are three different sets, so "N of the total fail" was never the sentence it read as |
 | `make app-smoke` | 853 served-build checks |
 | `make image-smoke` | the host set less the 10 host-only gap checks (printed as a named three-section block, never as `skip` lines — that shape is `check_dataset`'s), **plus the 1 container-only check** (#162's artifact-level toolchain probe) — three terms, because the two modes now OVERLAP and neither contains the other; each prints the term it is missing — **844, measured 2026-12-13** by `image-contract.yml` on #246 (run 49213163222, job `gate`), and it reconciles against the rule — derived from both logs, not asserted: of the 853 host `ok` lines (`ci.yml` run 49213163113, job `smoke`) exactly 10 sit inside the three `==> gap check:` sections, and the container log's own `==> host-only sections NOT run in container mode (3)` block confirms none of them ran there. #147's two ordering checks are deliberately not dataset-pinned and were confirmed running in the container, not merely inferred from a local `SMOKE_DATASET_PINNED=0` run. Needs Docker plus the pinned release asset — that is `image-contract.yml`'s form, run **unoverridden** on a PR touching the image contract: pinned tag, needles on. `image.yml` runs the same target against the newest release with `SMOKE_DATASET_PINNED=0`, which reports **fewer** — the dataset-pinned checks skip without incrementing |
 | `make portability` | **hand-run, no workflow invokes it** · **zero** served-build checks — three negative cases, each reproducing its own documented failure |
@@ -465,23 +465,18 @@ signature element; it does not own these.
 - **The project's `Cache-Control` is NOT one value.** `/api/pivot`'s own successful responses,
   `/sitemap.xml`, and `/robots.txt` get the full `public, s-maxage=2592000,
   stale-while-revalidate=86400`. `/explore` and the four entity pages get the shorter
-  `HTML_CACHE` instead, `public, s-maxage=3600, stale-while-revalidate=86400` (M5 Task 7 — see
-  below for why). `/search` gets `no-store` unconditionally, regardless of outcome (`q` is an
-  unbounded, attacker-chosen cache key). **404s get `no-store`**: the dataset is
+  `HTML_CACHE` instead, `public, s-maxage=3600, stale-while-revalidate=86400` (they
+  read live warehouse state per request). `/search` gets `no-store` unconditionally, regardless of
+  outcome (`q` is an unbounded, attacker-chosen cache key). **404s get `no-store`**: the dataset is
   rebuilt monthly, so a 404 pinned in a shared cache outlives the condition that caused it.
   `/api/pivot` does this in its handler; a page cannot, and a proxy cannot see the
   downstream status — so **`proxy.ts` caches on "is this a well-formed, known entity",
   resolved before the page runs**, which is the rule every entity page follows.
-  **A 5xx from a page is narrowed, not closed** (M5 Task 7): the proxy resolves cacheability and
-  writes the header BEFORE the page can throw, so a 500 still goes out under whichever
-  `Cache-Control` the proxy already committed to. `HTML_CACHE`'s shorter `s-maxage` (above)
-  bounds this to at most an hour of public caching instead of 30 days — a real improvement, not
-  a fix; a 500 minted at minute 0 of its hour is still cached for up to 59 more minutes. Not
-  fixable from a proxy on this Next version — a `route.ts` sibling to a page fails `next build`
-  outright (`docs/architecture/hosting.md` § The gap has the measurement and the three things
-  that would still fix it). Do not restate any of this as "errors get `no-store`"; it is 404s
-  only, and even those are per-route (`/sitemap.xml`/`/robots.txt` 404 the same way any Next
-  route does, uncached by `proxy.ts` since they never leave the 200 path in practice).
+  **A 5xx is `no-store` too, and only `app/src/instrumentation.ts` makes it so**: the proxy writes
+  its header BEFORE the page can throw, so `lib/noStoreOn5xx.ts` replaces it in `writeHead`, the one
+  place that knows the final status. A throw after the headers are sent is a 200 it cannot see, so
+  adding `Suspense` or `loading.tsx` to a cached page reopens the gap there
+  (`docs/architecture/hosting.md` § A 5xx is never cached).
   **`proxy.ts`'s matcher is `/:path*`, and a route is ours only if `QUERY_ROWS` (`lib/canonicalQuery.ts`)
   declares it.** Anything else gets both headers and nothing more — no canonical-query gate, no database,
   no `Cache-Control` but the `no-store` every `RSC` request gets — and `canonicalQuery.test.ts` fails on
