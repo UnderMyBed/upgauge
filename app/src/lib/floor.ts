@@ -57,8 +57,7 @@ export const DEPARTURE_FLOOR = 30;
  *
  * This returns `false` rather than throwing on the one shape that IS a producer bug -- a
  * departure count present with no month count beside it. A throw here would surface as a 500
- * from a page render, under whichever `Cache-Control` proxy.ts already committed (the cached-5xx
- * shape `lib/pivot/render.ts` documents for #87), and a missing row mark is not worth that. The
+ * from a page render, and a missing row mark is not worth that. The
  * structural guard is `app/src/app/floorPartition.callsites.test.tsx`, which counts the real
  * below-floor rows every DataTable call site produces against the real warehouse and goes red if
  * a surface stops marking them.

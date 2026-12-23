@@ -234,13 +234,9 @@ export async function proxy(request: NextRequest) {
   // nothing. Setting it on the proxy response is what makes it stick regardless of the route
   // segment config.
   //
-  // M5 Task 7, Part B: this HTML branch's header is `HTML_CACHE` (defined below), NOT
-  // CLAUDE.md's `s-maxage=2592000` -- see that constant's own doc comment and
-  // docs/architecture/hosting.md § "The gap" for the measured reason (a 500 from a page, which
-  // a proxy-side probe can never fully rule out, was publicly cacheable for a month; a route
-  // handler that could catch its own page's throw and own its own Response turned out to
-  // require giving up Next's page-rendering pipeline entirely -- not this file's decision to
-  // make alone, so the accepted fallback is a shorter `s-maxage` on HTML instead).
+  // This HTML branch's header is `HTML_CACHE` (defined below), NOT CLAUDE.md's
+  // `s-maxage=2592000` -- see that constant's own doc comment. A page that throws after this line
+  // does not ship it: `instrumentation.ts` replaces it with `no-store` on any 5xx.
   //
   // CRITICAL fix (final whole-branch review): with no branch here answering it, `/route/<pair>`
   // -- M4b's headline SEO-canonical permalink page -- shipped `private, no-cache, no-store,
@@ -251,7 +247,7 @@ export async function proxy(request: NextRequest) {
   //
   // Fix wave 2, NEW-1: the CRITICAL fix above set the long cache on EVERY `/route/` response,
   // with no status discrimination, so a 404 was pinned in a shared CDN cache for what was then
-  // 30 days (M5 Task 7, Part B shortened HTML_CACHE's own `s-maxage` to one hour -- see that
+  // 30 days (HTML_CACHE's own `s-maxage` is now one hour -- see that
   // constant's doc comment -- but the argument here is about MAGNITUDE, not existence: any
   // fixed `s-maxage` on a 404 outlives the condition that caused it, only by a smaller margin
   // now). The dataset refreshes monthly, so `/route/XYZ-JFK` 404ing today because XYZ has no
@@ -282,8 +278,7 @@ export async function proxy(request: NextRequest) {
   }
   // M5 Task 7, Part A: `/explore` has no slug to resolve, so unlike every ENTITY_ROUTES row it
   // ran NO database query at all -- this branch used to set the long cache unconditionally.
-  // That is the exact gap docs/architecture/hosting.md § "The gap" measured: a served build
-  // pointed at a database missing a catalog view 500s on /explore, and the response still
+  // A served build pointed at a database missing a catalog view 500s on /explore, and the response still
   // carried the project's then-30-day header because nothing on this path had asked the
   // database anything before committing to it. isExploreCacheable() (below) is /explore's
   // equivalent of an entity row's resolve() -- the proxy's own probe, run and caught BEFORE the
@@ -436,9 +431,8 @@ export async function proxy(request: NextRequest) {
   // `HTML_CACHE`, not `PROJECT_CACHE`. A card runs the same live warehouse reads its page does --
   // `dataAsOf()`, a `runPivot()` and `fetchAircraftMix()`, straight out of `lib/entityFacts.ts`,
   // by design so the card's numbers cannot disagree with the page's -- so it carries the exact
-  // per-request-resolution risk `HTML_CACHE`'s shortened `s-maxage` exists to bound (#51: the
-  // proxy commits to a header BEFORE the route runs, so a throw afterwards still ships whatever
-  // this line already chose). `PROJECT_CACHE` is for `/sitemap.xml` and `/robots.txt`, which run
+  // per-request-resolution risk `HTML_CACHE`'s shortened `s-maxage` exists to bound.
+  // `PROJECT_CACHE` is for `/sitemap.xml` and `/robots.txt`, which run
   // fixed catalog queries and carry none of that -- see `HTML_CACHE`'s own doc comment.
   //
   // `/airport` REJOINS THE GENERIC SHAPE HERE, and that is deliberate rather than an oversight
@@ -597,17 +591,9 @@ export async function proxy(request: NextRequest) {
  * decided it needed one. Flagged here as a pointless gate, not fixed, since changing it is
  * outside this task.
  *
- * What this does NOT cover, and cannot from here: a throw AFTER this probe succeeds, from a
- * query this bare check never touches. Measured for `/sitemap.xml`, the one caller this
- * applies to: `app/sitemap.ts` runs four DuckDB queries via `lib/sitemap.ts`, and `parseLastmod` /
- * `dedupeAircraftBySlug` both throw by design (the F4 finding, above) -- none of that is
- * `loadAllowlist()`, so a break in any of them still 500s `/sitemap.xml` under `PROJECT_CACHE`.
- * `app/smoke.sh`'s M6 Task 8 gap check measured the identical shape for `/watch/gauge`: dropping
- * `mart_route_health` (what `WatchPresetView`'s `runPreset()` actually reads) leaves
- * `loadAllowlist()` healthy, so the proxy commits to `HTML_CACHE` before the page ever runs its
- * own query, and the 500 that follows still ships the cacheable header. Open gap, and NOT the
- * same one `/explore` carries (that one is `isExploreCacheable`'s to describe, below) -- see
- * docs/architecture/hosting.md § "The gap" for the general account.
+ * It says nothing about a throw AFTER it succeeds, from a query it never touches: `runPreset()`
+ * reads `mart_route_health`, `app/sitemap.ts` runs four queries of its own. `instrumentation.ts`
+ * covers those -- docs/architecture/hosting.md § "A 5xx is never cached".
  *
  * Errors are swallowed to `false`, matching `isCacheable`'s own reasoning below: a transient
  * failure here would 500 a request the page might well still serve, and declining the cache is
@@ -637,8 +623,8 @@ async function isDataLayerHealthy(): Promise<boolean> {
  * rendered the error state for it. Nothing links it -- `TopBar` links `/` and `/watch`, the front
  * door links the full sample permalink, and `app/sitemap.ts` has no `/explore` entry.
  *
- * NOT extended to `runPivot()` throwing after `decode()` has succeeded: that is the residual gap
- * `docs/architecture/hosting.md` § "The gap" documents, and this task does not change it.
+ * NOT extended to `runPivot()` throwing after `decode()` has succeeded: that 500 is
+ * made `no-store` by `instrumentation.ts`, not here.
  *
  * `decodeRequest`, not `decode` (#52). The key gate above and `decode()` between them leave the
  * VALUE axis open: `decode()` validates identifiers, and (since #87) that each filter value can
@@ -699,8 +685,7 @@ async function isExploreCacheable(rawQuery: string): Promise<boolean> {
  * connection plus two catalog queries, each preceded by a `readFileSync`. `filterableDimensions`
  * and `decodeRequest` add no query on top of it; both read the in-memory catalog this already
  * returned. It does NOT extend to `runPivot()` throwing after `decodeRequest()` has succeeded:
- * that is the residual gap `docs/architecture/hosting.md` § "The gap" documents for `/explore` and
- * `/watch/:preset`, and this route joins it rather than closing it. */
+ * that 500 is made `no-store` by `instrumentation.ts`, not here. */
 type FilterListVerdict = "cacheable" | "notFound" | "unknown";
 
 async function filterListVerdict(pathname: string, rawQuery: string): Promise<FilterListVerdict> {
@@ -724,8 +709,7 @@ async function filterListVerdict(pathname: string, rawQuery: string): Promise<Fi
  * `data/parquet/`. A deployment holding `upgauge.duckdb` but not its Parquet tree (`make
  * portability` negative 1, already reproducible) leaves `loadAllowlist()` succeeding while
  * `dataAsOf()` throws, so a `loadAllowlist`-shaped probe here would stamp `HTML_CACHE` on a `/`
- * that is about to 500. That is M6 Task 8's measured bug (§ "The gap", hosting.md) with a
- * different table name: `loadAllowlist()` never opens a Parquet file at all -- it reads only the
+ * that is about to 500. `loadAllowlist()` never opens a Parquet file at all -- it reads only the
  * pivot catalog views -- which is exactly why it cannot stand in for this probe.
  *
  * Costs one extra `data_as_of` per request -- 4.8-5.5 ms measured against the real warehouse --
@@ -1055,24 +1039,9 @@ async function isFilterCacheable(
  * value exists to bound) or for `/search` (Task 8: `NO_STORE`, unconditionally -- an unbounded
  * free-text cache key is a cache-fill vector regardless of how short the window is).
  *
- * M5 Task 7, Part B. This is the fallback, not the fix Part B set out to spike: a route handler
- * that owns its own `Response` can catch a page-specific throw AFTER the proxy's resolution (or
- * probe) already succeeded and set its own `Cache-Control` per outcome, closing the gap
- * completely. That is unreachable here for a structural reason, not a difficulty one --
- * measured directly rather than assumed: `next build` on this exact page (a temporary
- * `route.ts` added alongside the untouched `page.tsx`, then reverted) fails outright --
- * `Conflicting route and page at /route/[pair]: route at /route/[pair]/route and page at
- * /route/[pair]/page` -- because Next 16 does not allow a `route.js` and a `page.js` at the
- * same segment (node_modules/next/dist/docs/.../15-route-handlers.md: "there **cannot** be a
- * `route.js` file at the same route segment level as `page.js`"). The only alternative --
- * delete `page.tsx` and hand-render its tree from `route.ts` -- gives up exactly what the task
- * brief ruled out up front: Route Handlers sit entirely outside Next's page-rendering
- * pipeline, so they have no access to layouts, `next/navigation`'s `notFound()`/
- * `permanentRedirect()`, streaming, or the RSC flight payload M4c's chart depends on
- * (`docs/architecture/hosting.md` § "The SVG is emitted twice per response"). Full account,
- * including why the fallback's shorter `s-maxage` still closes most of the exposure (a bad
- * response self-corrects in an hour instead of a month) without pretending the gap is gone:
- * `docs/architecture/hosting.md` § "The gap". */
+ * It never reaches a 5xx: this proxy commits it before the page can throw, and
+ * `instrumentation.ts` replaces it with `no-store` once the status is known
+ * (`docs/architecture/hosting.md` § "A 5xx is never cached"). */
 const HTML_CACHE = "public, s-maxage=3600, stale-while-revalidate=86400";
 /** Matches what `/api/pivot`'s route handler already sets on its own error responses. A 404
  * here is a statement about the current dataset, and the dataset changes monthly. `/search`

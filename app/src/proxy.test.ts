@@ -28,10 +28,8 @@ import { RAW_PATH_HEADER } from "@/lib/rawPath";
 import { dataAsOf, loadAllowlist } from "@/lib/db";
 import { canonicalize } from "@/lib/canonicalQuery";
 
-// M5 Task 7, Part B fallback: /explore and every entity page get the shorter HTML_CACHE value
-// (proxy.ts's own constant, renamed and re-documented there), not CLAUDE.md's project-wide
-// 30-day value -- see proxy.ts's HTML_CACHE doc comment and docs/architecture/hosting.md §
-// "The gap" for the measured reason a route-handler fix was not reachable.
+// /explore and every entity page get the shorter HTML_CACHE value, not CLAUDE.md's project-wide
+// 30-day value -- see proxy.ts's HTML_CACHE doc comment.
 const CACHE = "public, s-maxage=3600, stale-while-revalidate=86400";
 // proxy.ts's own `NO_STORE`, restated as `CACHE` is: proxy.ts exports only `proxy` and `config`.
 const NO_STORE = "no-store";
@@ -82,8 +80,7 @@ describe("proxy", () => {
   });
 
   // M5 Task 7, Part A. Named the bug it exists to catch: before this fix, /explore's branch
-  // ran no database query at all and set CACHE unconditionally, so a broken data layer -- the
-  // exact scenario docs/architecture/hosting.md § "The gap" measured against a served build --
+  // ran no database query at all and set CACHE unconditionally, so a broken data layer
   // still produced the 30-day header on a page.tsx that was about to 500. `loadAllowlist` is
   // mocked to reject because it is exactly what ExploreView calls first, before its own
   // try/catch (which wraps only decode()+runPivot()) -- this is the query a missing
