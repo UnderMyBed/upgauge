@@ -325,16 +325,16 @@ def test_year_partition_matches_the_directory_it_was_read_from(tmp_path):
 def test_fct_segment_month_view_sets_hive_partitioning_for_pruning(tmp_path):
     """`hive_partitioning = true` is not what makes `year` exist -- see the test above --
     it is what lets DuckDB skip whole `year=YYYY` files instead of opening every one and
-    filtering by content. Measured against the real 3-year warehouse in data/parquet/: a
-    `WHERE year = 2015` query reports `Total Files Read: 1` (of 3) with the flag on, versus
-    `Total Files Read: 3` with it off -- same result, 3x the I/O.
+    filtering by content. Measured against the full 12-year warehouse in data/parquet/:
+    a `WHERE year = 2015` query reports `Total Files Read: 1` (of 12) with the flag on, versus
+    12 with it off -- same result, 12x the I/O.
 
     Asserting that measurement itself via EXPLAIN ANALYZE would be brittle: DuckDB's
     profiling `extra_info` keys ('Total Files Read', 'Scanning Files', ...) are a debug
     rendering, not a stable public API, and are free to change format across versions. So
     this pins the config instead of the runtime effect: the compiled view's own SQL text
     (the artifact this repo controls) must still request hive partitioning. That is
-    everything standing between "prunes 2 of 3 files" and "silently scans all of them."
+    everything standing between "prunes 11 of 12 files" and "silently scans all of them."
     """
     parquet = _warehouse(tmp_path)
     db = tmp_path / "u.duckdb"
@@ -343,11 +343,9 @@ def test_fct_segment_month_view_sets_hive_partitioning_for_pruning(tmp_path):
     sql = con.execute(
         "SELECT sql FROM duckdb_views() WHERE view_name = 'fct_segment_month'"
     ).fetchone()[0]
-    # DuckDB re-serializes the boolean literal as CAST('t' AS BOOLEAN) / CAST('f' AS
-    # BOOLEAN) rather than echoing `true`/`false` back verbatim -- verified directly
-    # against this DuckDB version before writing this assertion.
-    assert "hive_partitioning" in sql
-    assert "CAST('t' AS BOOLEAN)" in sql
+    # This is DuckDB's own re-serialization of the view, not our source text, so a major may
+    # render the same setting differently; re-read it before concluding the flag was lost.
+    assert "hive_partitioning = true" in sql
 
 
 # --------------------------------------------------------------- map_mainline_group

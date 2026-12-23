@@ -10,6 +10,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
+import duckdb
 import pytest
 
 from pipeline.build import build_all, main, verify_reproducible
@@ -185,3 +186,84 @@ def test_verify_command_still_names_an_extra_file_that_is_not_retired(raw, tmp_p
     assert rc != 0
     assert "dims/map_mainline_group_v2.parquet" in caplog.text
     assert "differ from a fresh build" in caplog.text
+
+
+# --- An asset written by a different DuckDB. Its bytes cannot match a fresh build, so the
+# freshness check compares rows for those files, and ONLY those files.
+
+
+def _verify(raw, out_dir):
+    return main(["--raw-dir", str(raw), "--out-dir", str(out_dir), "--verify"])
+
+
+def _rewrite(path, select, options=""):
+    """Rewrite a Parquet file in place, from a SELECT over it."""
+    tmp = path.with_suffix(".tmp")
+    con = duckdb.connect()
+    con.execute("SET threads TO 1")
+    con.execute(f"COPY ({select.format(src=path)}) TO '{tmp}' (FORMAT PARQUET {options})")
+    con.close()
+    tmp.replace(path)
+
+
+def _claim_another_writer(path):
+    """Edit the footer's writer version, same length, so the file reads as another DuckDB's."""
+    version = f"DuckDB version v{duckdb.__version__}".encode()
+    data = path.read_bytes()
+    assert data.count(version) == 1
+    path.write_bytes(data.replace(version, version[:-1] + b"X"))
+
+
+def test_verify_accepts_the_same_rows_written_by_another_duckdb(raw, tmp_path, caplog):
+    out_dir = _fresh_out_dir(raw, tmp_path)
+    dim = out_dir / "dims" / "dim_carrier.parquet"
+    _rewrite(dim, "SELECT * FROM '{src}'", ", COMPRESSION zstd")
+    _claim_another_writer(dim)
+
+    with caplog.at_level("INFO"):
+        assert _verify(raw, out_dir) == 0, caplog.text
+    assert "1 written by another DuckDB" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "select",
+    [
+        "SELECT * FROM '{src}' OFFSET 1",
+        "SELECT * FROM '{src}' ORDER BY airline_id DESC",
+        "SELECT * REPLACE (airline_id::HUGEINT AS airline_id) FROM '{src}'",
+        "SELECT * REPLACE (unique_name || 'x' AS unique_name) FROM '{src}'",
+    ],
+    ids=["missing-row", "reordered", "retyped", "changed-value"],
+)
+def test_verify_names_different_rows_even_from_another_duckdb(raw, tmp_path, caplog, select):
+    out_dir = _fresh_out_dir(raw, tmp_path)
+    dim = out_dir / "dims" / "dim_carrier.parquet"
+    _rewrite(dim, select)
+    _claim_another_writer(dim)
+
+    with caplog.at_level("INFO"):
+        assert _verify(raw, out_dir) != 0
+    assert "dims/dim_carrier.parquet" in caplog.text
+    assert "differ from a fresh build" in caplog.text
+
+
+def test_verify_still_compares_bytes_when_the_writer_is_the_same(raw, tmp_path, caplog):
+    """Equal rows are not enough from the SAME DuckDB: that is writer drift, which the
+    byte gate exists to catch."""
+    out_dir = _fresh_out_dir(raw, tmp_path)
+    _rewrite(
+        out_dir / "dims" / "dim_carrier.parquet", "SELECT * FROM '{src}'", ", COMPRESSION zstd"
+    )
+
+    with caplog.at_level("INFO"):
+        assert _verify(raw, out_dir) != 0
+    assert "dims/dim_carrier.parquet" in caplog.text
+
+
+def test_verify_names_an_unreadable_file_rather_than_raising(raw, tmp_path, caplog):
+    out_dir = _fresh_out_dir(raw, tmp_path)
+    (out_dir / "dims" / "dim_carrier.parquet").write_bytes(b"not parquet")
+
+    with caplog.at_level("INFO"):
+        assert _verify(raw, out_dir) != 0
+    assert "dims/dim_carrier.parquet" in caplog.text

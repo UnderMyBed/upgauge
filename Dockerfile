@@ -87,7 +87,7 @@ COPY --from=uvbin /uv /usr/local/bin/uv
 # UV_MANAGED_PYTHON, because there is no system interpreter here at all: uv fetches the exact
 # CPython mise pins rather than resolving `>=3.14,<3.15` to whatever it finds. UV_NO_SYNC and
 # UV_FROZEN so the `uv run` inside `make build` neither re-locks nor re-installs -- the sync
-# below is the one and only resolution, and it is uv.lock's (duckdb==1.5.5), so this image's
+# below is the one and only resolution, and it is uv.lock's (duckdb==2.0.1), so this image's
 # marts are built by the DuckDB every gate ran against.
 ENV UV_PYTHON=${PYTHON_VERSION} \
     UV_MANAGED_PYTHON=1 \
