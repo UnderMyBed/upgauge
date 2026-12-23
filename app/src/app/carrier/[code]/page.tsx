@@ -13,6 +13,7 @@ import { segmentArcsDrawn } from "@/lib/map/segmentMap";
 import { LegendRail } from "@/components/LegendRail";
 import { TopBar } from "@/components/TopBar";
 import { AircraftMixChart } from "@/components/AircraftMixChart";
+import { LoadFactorChart } from "@/components/LoadFactorChart";
 import { SeasonalityHeatmap } from "@/components/SeasonalityHeatmap";
 import { AIRCRAFT_MIX_LIMIT, fetchAircraftMix } from "@/lib/chart/aircraftMix";
 import { mixChartDraws } from "@/lib/chart/mixPlotConfig";
@@ -485,6 +486,13 @@ export async function CarrierView({
             {hasMix ? <AircraftMixChart rows={mix} title={carrier.code} /> : null}
             {hasMix ? (
               <SeasonalityHeatmap
+                rows={mix}
+                title={carrier.code}
+                truncated={mix.length >= AIRCRAFT_MIX_LIMIT}
+              />
+            ) : null}
+            {hasMix ? (
+              <LoadFactorChart
                 rows={mix}
                 title={carrier.code}
                 truncated={mix.length >= AIRCRAFT_MIX_LIMIT}

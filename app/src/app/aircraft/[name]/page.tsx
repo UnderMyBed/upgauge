@@ -11,6 +11,7 @@ import { DataTable, type ColumnSpec } from "@/components/DataTable";
 import { LegendRail } from "@/components/LegendRail";
 import { TopBar } from "@/components/TopBar";
 import { AircraftMixChart } from "@/components/AircraftMixChart";
+import { LoadFactorChart } from "@/components/LoadFactorChart";
 import { SeasonalityHeatmap } from "@/components/SeasonalityHeatmap";
 import { segmentArcsDrawn } from "@/lib/map/segmentMap";
 import { MapPicker } from "@/components/MapPicker";
@@ -363,6 +364,13 @@ export async function AircraftView({
             ) : null}
             {hasMix ? (
               <SeasonalityHeatmap
+                rows={mix}
+                title={canonical}
+                truncated={mix.length >= AIRCRAFT_MIX_LIMIT}
+              />
+            ) : null}
+            {hasMix ? (
+              <LoadFactorChart
                 rows={mix}
                 title={canonical}
                 truncated={mix.length >= AIRCRAFT_MIX_LIMIT}

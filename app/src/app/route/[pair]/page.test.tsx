@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import RoutePage, { RouteView, generateMetadata } from "@/app/route/[pair]/page";
 import { decode } from "@/lib/pivot/urlstate";
-import { dataAsOf, loadAllowlist } from "@/lib/db";
+import { dataAsOf, loadAllowlist, runPivot } from "@/lib/db";
+import { trailing12Query } from "@/lib/entityFacts";
+import { formatLoadFactor } from "@/lib/format";
 import { resolveRoutePair } from "@/lib/routePair";
 
 /** `permanentRedirect`/`notFound` throw rather than return -- calling `RoutePage` on a slug
@@ -263,7 +265,7 @@ describe("/route/<pair> aircraft-mix chart", () => {
     const { container } = render(
       await RoutePage({ params: Promise.resolve({ pair: "JFK-LAX" }) }),
     );
-    const svg = container.querySelector(".chart:not(.heatmap) svg[role='img']");
+    const svg = container.querySelector(".chart:not(.heatmap):not(.loadfactor) svg[role='img']");
     const table = container.querySelector("table");
     expect(svg).not.toBeNull();
     expect(table).not.toBeNull();
@@ -287,7 +289,7 @@ describe("/route/<pair> aircraft-mix chart", () => {
     const { container } = render(
       await RoutePage({ params: Promise.resolve({ pair: "JFK-LAX" }) }),
     );
-    const label = container.querySelector(".chart:not(.heatmap) svg[role='img']")?.getAttribute("aria-label");
+    const label = container.querySelector(".chart:not(.heatmap):not(.loadfactor) svg[role='img']")?.getAttribute("aria-label");
     expect(label).toContain(`2015-01 to ${asOf}`);
   });
 
@@ -341,7 +343,7 @@ describe("/route/<pair> aircraft-mix chart", () => {
     const { container } = render(
       await RoutePage({ params: Promise.resolve({ pair: "ATL-CAK" }) }),
     );
-    expect(container.querySelector(".chart:not(.heatmap) svg[role='img']")).not.toBeNull();
+    expect(container.querySelector(".chart:not(.heatmap):not(.loadfactor) svg[role='img']")).not.toBeNull();
     expect(screen.getByText(/no scheduled service/i)).toBeDefined();
   });
 
@@ -611,7 +613,7 @@ describe("/route/<pair>: the legend rail follows the CHART, not the rows (#123)"
     const { container } = render(await RoutePage({ params: Promise.resolve({ pair: "JFK-LAX" }) }));
     const rail = container.querySelector("aside.legend")!;
     expect(rail.textContent).toContain("Fleet shading");
-    expect(container.querySelector(".chart:not(.heatmap) svg[role='img']")).not.toBeNull();
+    expect(container.querySelector(".chart:not(.heatmap):not(.loadfactor) svg[role='img']")).not.toBeNull();
   });
 });
 
@@ -622,7 +624,7 @@ describe("/route/<pair>: the legend rail follows the CHART, not the rows (#123)"
 describe("/route/<pair>: the seats-by-month heatmap", () => {
   it("renders under the aircraft-mix chart, with its own accessible name", async () => {
     const { container } = render(await RoutePage({ params: Promise.resolve({ pair: "JFK-LAX" }) }));
-    const mixChart = container.querySelector(".chart:not(.heatmap)");
+    const mixChart = container.querySelector(".chart:not(.heatmap):not(.loadfactor)");
     const heatmap = container.querySelector(".chart.heatmap");
     expect(mixChart).not.toBeNull();
     expect(heatmap).not.toBeNull();
@@ -650,9 +652,54 @@ describe("/route/<pair>: the seats-by-month heatmap", () => {
         ?.getAttribute("aria-label")
         ?.match(/(\d{4}-\d{2}) to (\d{4}-\d{2})/)
         ?.slice(1, 3);
-    const mixWindow = windowOf(".chart:not(.heatmap) svg[role='img']");
+    const mixWindow = windowOf(".chart:not(.heatmap):not(.loadfactor) svg[role='img']");
     expect(mixWindow).toBeDefined();
     expect(mixWindow![1]).not.toBe(await dataAsOf());
     expect(windowOf(".chart.heatmap svg[role='img']")).toEqual(mixWindow);
+  });
+});
+
+// The mount only: the encoding belongs to LoadFactorChart.test.tsx and loadFactorPlot.test.ts.
+describe("/route/<pair>: the load-factor chart", () => {
+  it("renders under the heatmap, named for this page's subject", async () => {
+    const { container } = render(await RoutePage({ params: Promise.resolve({ pair: "JFK-LAX" }) }));
+    const heatmap = container.querySelector(".chart.heatmap");
+    const loadFactor = container.querySelector(".chart.loadfactor");
+    expect(heatmap).not.toBeNull();
+    expect(loadFactor).not.toBeNull();
+    expect(heatmap!.compareDocumentPosition(loadFactor!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    // The svgs exist only when the lines are drawn, so a wrong `truncated` flag fails here too.
+    const labels = [...loadFactor!.querySelectorAll("svg[role='img']")].map(
+      (svg) => svg.getAttribute("aria-label") ?? "",
+    );
+    expect(labels).toHaveLength(3);
+    for (const label of labels) {
+      expect(label.startsWith("Load factor by month, JFK–LAX, ")).toBe(true);
+    }
+  });
+
+  it("states the latest month's load factor as the pivot computes it", async () => {
+    // A second path to the figure: the chart divides sums it folded itself, the pivot divides in
+    // SQL over the one month. Fails if the page hands the chart another subject's rows.
+    const asOf = await dataAsOf();
+    const resolved = await resolveRoutePair("JFK-LAX");
+    if (resolved.kind !== "ok") throw new Error(`JFK-LAX resolved to ${resolved.kind}`);
+    const { rows } = await runPivot({
+      ...trailing12Query({
+        dimensions: ["route"],
+        filters: [["route", [resolved.filterValue]]],
+        asOf,
+        limit: 2,
+      }),
+      timeFrom: asOf,
+    });
+    expect(rows).toHaveLength(1);
+    const { container } = render(await RoutePage({ params: Promise.resolve({ pair: "JFK-LAX" }) }));
+    const key = [...container.querySelectorAll(".chart.loadfactor .ckey span")].map(
+      (s) => s.textContent,
+    );
+    expect(key).toContain(`Month · ${asOf} ${formatLoadFactor(rows[0].load_factor as number)}`);
   });
 });

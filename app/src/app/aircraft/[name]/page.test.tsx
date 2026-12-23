@@ -157,10 +157,10 @@ describe("/aircraft/<slug>", () => {
     // the degenerate version -- the title names the dimension, and the type stack would render
     // "Seats by aircraft type" with one band.
     const { container } = render(await page("B737-8"));
-    expect(container.querySelector(".chart:not(.heatmap) .ctitle")?.textContent).toBe(
+    expect(container.querySelector(".chart:not(.heatmap):not(.loadfactor) .ctitle")?.textContent).toBe(
       "Seats by operating carrier",
     );
-    const svg = container.querySelector(".chart:not(.heatmap) svg[role='img']");
+    const svg = container.querySelector(".chart:not(.heatmap):not(.loadfactor) svg[role='img']");
     const table = container.querySelector("table");
     expect(svg).not.toBeNull();
     expect(svg!.compareDocumentPosition(table!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
@@ -345,7 +345,7 @@ describe("/aircraft/<slug> for a type that has stopped flying", () => {
   // the same shape as /route's ATL-CAK, and on this page it is the retirement story itself.
   it("still draws the history when the trailing-12 table is empty", async () => {
     const { container } = render(await page("MD-80"));
-    expect(container.querySelector(".chart:not(.heatmap) svg[role='img']")).not.toBeNull();
+    expect(container.querySelector(".chart:not(.heatmap):not(.loadfactor) svg[role='img']")).not.toBeNull();
     // Scoped to the empty state: the chart's own key also says "N months with no filings" for
     // this type (it filed 68 of the 100 months it spans), so an unscoped text match finds two
     // nodes and throws -- and would have been satisfied by the chart alone, which is the
@@ -738,7 +738,7 @@ describe("/aircraft/<name>: the legend rail follows the CHART, not the rows (#12
     const { container } = render(await AircraftPage({ params: Promise.resolve({ name: "B737-8" }) }));
     const rail = container.querySelector("aside.legend")!;
     expect(rail.textContent).toContain("Fleet shading");
-    expect(container.querySelector(".chart:not(.heatmap) svg[role='img']")).not.toBeNull();
+    expect(container.querySelector(".chart:not(.heatmap):not(.loadfactor) svg[role='img']")).not.toBeNull();
   });
 });
 
@@ -827,7 +827,7 @@ describe("/aircraft/<name>: the legend rail's arc group follows the ARCS (#123)"
 describe("/aircraft/<slug>: the seats-by-month heatmap", () => {
   it("renders under the aircraft-mix chart, with its own accessible name", async () => {
     const { container } = render(await page("B737-8"));
-    const mixChart = container.querySelector(".chart:not(.heatmap)");
+    const mixChart = container.querySelector(".chart:not(.heatmap):not(.loadfactor)");
     const heatmap = container.querySelector(".chart.heatmap");
     expect(mixChart).not.toBeNull();
     expect(heatmap).not.toBeNull();
@@ -840,5 +840,27 @@ describe("/aircraft/<slug>: the seats-by-month heatmap", () => {
     // value (the grid replaced by its can't-be-stated note) fails here too.
     const label = heatmap!.querySelector("svg[role='img']")?.getAttribute("aria-label") ?? "";
     expect(label.startsWith("Seats by month, ")).toBe(true);
+  });
+});
+
+// The mount only: the encoding belongs to LoadFactorChart.test.tsx and loadFactorPlot.test.ts.
+describe("/aircraft/<slug>: the load-factor chart", () => {
+  it("renders under the heatmap, named for this page's subject", async () => {
+    const { container } = render(await page("B737-8"));
+    const heatmap = container.querySelector(".chart.heatmap");
+    const loadFactor = container.querySelector(".chart.loadfactor");
+    expect(heatmap).not.toBeNull();
+    expect(loadFactor).not.toBeNull();
+    expect(heatmap!.compareDocumentPosition(loadFactor!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    // The svgs exist only when the lines are drawn, so a wrong `truncated` flag fails here too.
+    const labels = [...loadFactor!.querySelectorAll("svg[role='img']")].map(
+      (svg) => svg.getAttribute("aria-label") ?? "",
+    );
+    expect(labels).toHaveLength(3);
+    for (const label of labels) {
+      expect(label.startsWith("Load factor by month, B737-8, ")).toBe(true);
+    }
   });
 });
