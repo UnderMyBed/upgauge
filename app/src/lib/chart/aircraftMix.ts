@@ -15,7 +15,10 @@ import type { PivotQuery } from "@/lib/pivot/types";
  * `departures` is here for one reason: the chart's shade ordering is by gauge
  * (seats / departures), which is a different ordering from band membership (total seats).
  * See toBands, and docs/superpowers/specs/2026-07-31-m4c-aircraft-mix-chart-design.md
- * § Encoding. */
+ * § Encoding.
+ *
+ * `passengers` is here for the load-factor chart (loadFactor.ts), which divides it by `seats` on
+ * these same rows instead of running a query of its own. The stack itself never reads it. */
 export interface MixRow {
   month: string;
   code: string;

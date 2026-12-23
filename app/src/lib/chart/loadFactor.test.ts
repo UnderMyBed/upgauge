@@ -98,6 +98,15 @@ describe("loadFactorSeries", () => {
     expect(s.counts.unknown).toBe(0);
   });
 
+  it("counts a zero-seat month that left a band out as partial too", () => {
+    const s = series([
+      ...flat(["2020-01", "2020-02"]),
+      row("2020-03", 0, 0, "a"),
+      row("2020-03", null, null, "b"),
+    ]);
+    expect(s.counts).toEqual({ unfiled: 0, unknown: 0, zeroSeats: 1, partial: 1 });
+  });
+
   it("marks an isolated month solo, in each series on its own runs", () => {
     const s = series(flat(["2020-01", "2020-02", "2020-04", "2020-06", "2020-07"]));
     expect(s.monthly.map((p) => p.solo)).toEqual([false, false, true, false, false]);

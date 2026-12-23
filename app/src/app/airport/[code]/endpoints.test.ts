@@ -146,7 +146,9 @@ describe("the chart's mix, against the warehouse", () => {
     expect(mix.truncated).toBe(false);
   });
 
-  it("sums to the load factor the pivot itself states, passengers counted once", async () => {
+  // Both sides use the same endpoint filter, so a double count inside its SQL would move both and
+  // is not visible here; the totals test above is what counts same-airport filings once.
+  it("folds the mix rows to the load factor the pivot states for the same filter", async () => {
     const mix = await fetchAirportMix(14747, "2026-08", "2026-09");
     const point = loadFactorSeries(mix.rows)?.monthly.find((p) => p.month === "2026-09");
     const pivot = await runPivot({

@@ -20,7 +20,7 @@ export interface LfCounts {
   unknown: number;
   /** Stateable, but the month's seats sum to 0. */
   zeroSeats: number;
-  /** Has a load factor, and at least one band was left out. */
+  /** Stateable, and at least one band was left out. Overlaps `zeroSeats`: a month can be both. */
   partial: number;
 }
 
@@ -107,12 +107,10 @@ export function loadFactorSeries(rows: readonly MixRow[]): LoadFactorSeries | nu
     if (!m) counts.unfiled += 1;
     else if (m.seats === null) counts.unknown += 1;
     else {
+      if (m.left > 0) counts.partial += 1;
       const lf = ratio(m.passengers, m.seats);
-      if (lf === null) counts.zeroSeats += 1;
-      else {
-        if (m.left > 0) counts.partial += 1;
-        return { month, lf };
-      }
+      if (lf !== null) return { month, lf };
+      counts.zeroSeats += 1;
     }
     return null;
   });
@@ -169,14 +167,14 @@ export function loadFactorNotes(s: LoadFactorSeries): string[] {
   return notes;
 }
 
-const stated = (v: LfValue) => `${v.month} ${formatLoadFactor(v.lf)}`;
+const monthAndLf = (v: LfValue) => `${v.month} ${formatLoadFactor(v.lf)}`;
 
 export function loadFactorLabel(s: LoadFactorSeries, title: string): string {
   const parts = [
     `Load factor by month, ${title}, ${s.first} to ${s.last}.`,
-    `Latest month ${stated(s.latestMonthly)}.`,
+    `Latest month ${monthAndLf(s.latestMonthly)}.`,
   ];
-  if (s.latestRolling) parts.push(`Latest rolling 12 months ${stated(s.latestRolling)}.`);
-  parts.push(`Highest month ${stated(s.highest)}, lowest ${stated(s.lowest)}.`);
+  if (s.latestRolling) parts.push(`Latest rolling 12 months ${monthAndLf(s.latestRolling)}.`);
+  parts.push(`Highest month ${monthAndLf(s.highest)}, lowest ${monthAndLf(s.lowest)}.`);
   return [...parts, ...loadFactorNotes(s)].join(" ");
 }
