@@ -651,6 +651,9 @@ below — it binds every time-series mark, not only lines.
   where that fits, and otherwise sits against the frame edge it would have crossed. A span that
   starts or ends inside COVID puts the band against an edge, where a centred label is cut off or
   covers a y tick.
+  The fit is computed at 0.6em a character, which holds only because `svg.plot` sets
+  `text-rendering: geometricPrecision`: without it, at device scale 1, the browser rounds each
+  glyph's advance to a whole pixel and the 174-unit label is drawn 159 to 186 units wide.
 - **Annotations must be derived, never hand-written.** The mockup's *"A321 overtakes
   737-800 · 2018"* is computed from the yearly mix (2017: 84% vs 15%; 2018: 51% vs 48%). A
   hand-typed annotation rots silently the first month the data moves.

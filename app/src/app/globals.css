@@ -390,6 +390,8 @@ svg.plot {
   display: block;
   width: 100%;
   height: auto;
+  /* Exact glyph advances: the COVID label's fit is computed at 0.6em a character. */
+  text-rendering: geometricPrecision;
 }
 /* One render per width band (docs/design/system.md § Charts; lib/chart/fit.ts). A chart SVG
    scales its text with the column, so each chart is drawn three times over three viewBox

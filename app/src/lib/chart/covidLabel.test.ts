@@ -106,6 +106,31 @@ describe.each(CASES)("the COVID label on the %s chart, %s", (chart, fit) => {
   });
 });
 
+// Either side of the width at which the centred label stops fitting, each within 0.1 unit of it
+// except 2024-02, so an assumed label width that is wrong either way moves one of them.
+describe.each(Object.keys(CHARTS))("the COVID label near the fitting threshold, %s chart", (chart) => {
+  const frameRight = FIT_VIEW_W.narrow - RIGHT;
+  const draw = (first: string, last: string) =>
+    lines(CHARTS[chart](rows(first, last), "narrow"))[0];
+
+  it.each([
+    ["2015-01", "2024-02"],
+    ["2015-01", "2024-01"],
+  ])("stays centred where it just fits, %s to %s", (first, last) => {
+    const { left, right } = draw(first, last);
+    const at = (m: string) => Date.parse(`${m}-01T00:00:00Z`);
+    const mid = (at("2020-03") + at("2021-06")) / 2;
+    const share = (mid - at(first)) / (at(last) - at(first));
+    expect((left + right) / 2).toBeCloseTo(LEFT + share * (frameRight - LEFT), 2);
+    expect(right).toBeLessThanOrEqual(frameRight);
+  });
+
+  it("sits on the edge where it just overruns", () => {
+    expect(draw("2017-08", "2026-08").left).toBeCloseTo(LEFT, 2);
+    expect(draw("2015-10", "2023-08").right).toBeCloseTo(frameRight, 2);
+  });
+});
+
 describe("covidLabel in a frame narrower than the label", () => {
   it.each([
     ["2021-03", "2026-09"],

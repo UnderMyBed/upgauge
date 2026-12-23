@@ -31,11 +31,21 @@ const keyOf = (c: HTMLElement) =>
   [...c.querySelectorAll(".ckey > span")].map((s) => s.textContent);
 
 describe("LoadFactorChart", () => {
-  it("names the measure, the subject and that it is computed", () => {
+  it("names the measure, the subject, the drawn window and that it is computed", () => {
     const c = chart(FULL);
     expect(c.querySelector(".chart.loadfactor .ctitle")!.textContent).toBe("Load factor");
     expect(c.querySelector(".ctitle .deriv")!.textContent).toBe("Load factor");
-    expect(c.querySelector(".csub")!.textContent).toBe("JFK–LAX · passengers ÷ seats · computed");
+    expect(c.querySelector(".csub")!.textContent).toBe(
+      "JFK–LAX · 2019-01 → 2020-12 · passengers ÷ seats · computed",
+    );
+  });
+
+  it("names the filed span, not the months that have a load factor", () => {
+    const c = chart([
+      ...rows(["2020-03", "2020-04"]),
+      { ...rows(["2020-06"])[0], seats: null, departures: null, passengers: null },
+    ]);
+    expect(c.querySelector(".csub")!.textContent).toContain(" · 2020-03 → 2020-06 · ");
   });
 
   it("draws one labelled image per fit", () => {
@@ -87,6 +97,7 @@ describe("LoadFactorChart", () => {
     expect(c.querySelector("p.foot")!.textContent).toBe(
       "The load factors cannot be stated: the fetch behind this chart hit its row limit.",
     );
+    expect(c.querySelector(".csub")!.textContent).toBe("JFK–LAX · passengers ÷ seats · computed");
   });
 
   it("says why instead of drawing a one-month subject", () => {
@@ -96,6 +107,7 @@ describe("LoadFactorChart", () => {
     expect(c.querySelector("p.foot")!.textContent).toBe(
       "Only one month has a load factor (2020-05), and a line needs at least two.",
     );
+    expect(c.querySelector(".csub")!.textContent).toBe("JFK–LAX · passengers ÷ seats · computed");
   });
 
   // React separates adjacent text nodes with `<!-- -->`, which a served-bytes needle cannot match.
@@ -103,7 +115,7 @@ describe("LoadFactorChart", () => {
     const html = [FULL, rows(["2020-05"]), rows(year(2020, 1, 3))]
       .map((r) => renderToString(<LoadFactorChart rows={r} title="JFK–LAX" truncated={false} />))
       .join("");
-    expect(html).toContain(">JFK–LAX · passengers ÷ seats · computed<");
+    expect(html).toContain(">JFK–LAX · 2019-01 → 2020-12 · passengers ÷ seats · computed<");
     expect(html).toContain("</i>Month · 2020-12 50.00%<");
     expect(html).toContain("</i>Rolling 12 months · 2020-12 77.50%<");
     expect(html).toContain(">Only one month has a load factor (2020-05), and a line needs at least two.<");

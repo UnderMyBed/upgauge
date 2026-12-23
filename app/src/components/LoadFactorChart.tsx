@@ -44,12 +44,13 @@ export function LoadFactorChart({
     );
   }
 
-  const { latestMonthly, latestRolling } = series;
+  const { first, last, latestMonthly, latestRolling } = series;
   // Plot's own serialization of warehouse data; it escapes every string it writes.
   const svgFor = (fit: Fit) =>
     withImgRole(renderPlotToSvg(buildLoadFactorPlotConfig(series, title, fit)));
   return (
-    <Frame title={title}>
+    // A short span can fall between year ticks, leaving the axis undated, so the window is stated.
+    <Frame title={`${title} · ${first} → ${last}`}>
       <ChartFit render={(fit) => <div dangerouslySetInnerHTML={{ __html: svgFor(fit) }} />} />
       <div className="ckey">
         <span>
