@@ -412,16 +412,18 @@ trend.
 ## Charts
 
 **The aircraft-mix chart adds no SQL and no catalog entries.** It composes the existing
-segment-grain pivot (`year_month` × `aircraft_type`, seats + departures) through the composite
-`route` filter. That is why chart work leaves `make goldens` byte-identical, and it is a
+segment-grain pivot (`year_month` × `aircraft_type`; seats, departures and passengers) through the
+composite `route` filter. That is why chart work leaves `make goldens` byte-identical, and it is a
 property to preserve: a chart that needs its own query has escaped the pivot contract that
-`/explore` and every entity page share.
+`/explore` and every entity page share. The stack reads seats and departures; the load-factor chart
+divides passengers by seats.
 
-The aircraft-mix chart is Observable Plot; the seats-by-month heatmap is hand-built server SVG.
+The aircraft-mix and load-factor charts are Observable Plot; the seats-by-month heatmap is
+hand-built server SVG.
 These are encoding rules, not library configuration.
 
 **Axis numerics obey the same rule as every other numeric here: monospaced and
-tabular-figure.** On the Plot chart this takes an explicit style: Plot's root style hardcodes
+tabular-figure.** On a Plot chart this takes an explicit style: Plot's root style hardcodes
 `font-family: system-ui, sans-serif`, and `font-variant-numeric` alone does not override it.
 The trap is shipping with the y ticks ("1.2M"), the year ticks and the annotation's year in the sans face while every other numeric on the page was
 Plex Mono. Every Plot chart passes `style: { fontFamily: "var(--font-mono)", fontVariantNumeric:
@@ -432,7 +434,7 @@ the way it already is for the `--g*` ramp. The mockups do this with a dedicated 
 scales with the column: a 10-unit label renders at `10 × column ÷ viewBox width` CSS px, and a
 single 960-unit render put every axis and grid label at about 3.5px on a 375px phone. Each chart
 is therefore server-rendered three times from one prepared result (`prepareMixPlot` /
-`heatmapGrid`, never recomputed per render), and CSS shows exactly one:
+`heatmapGrid` / `loadFactorSeries`, never recomputed per render), and CSS shows exactly one:
 
 | fit | viewBox width | shown at column width | 10-unit label |
 |---|---|---|---|
@@ -452,13 +454,13 @@ is therefore server-rendered three times from one prepared result (`prepareMixPl
   wide render stays at 960 units so the desktop chart does not change, and at that width a
   label reaches 9px only from a column of about 864px. That leaves 320–860px, a 2.7× span,
   against the 16 ÷ 9 = 1.8× one render holds — so it takes two more renders, three in all.
-- **Only the SVG is repeated.** The mix chart's key, the heatmap's legend and every note are
+- **Only the SVG is repeated.** The Plot charts' keys, the heatmap's legend and every note are
   HTML, once, outside the renders. No render may carry an `id`: three copies of one would be
   invalid, and a `url(#id)` could resolve into a hidden render.
-- **Geometry may differ per fit; data may not.** The narrow mix chart ticks every 3 years
-  rather than every year, and wraps the crossover annotation into a taller top margin; the
-  narrow heatmap's cells go square. Band membership, shade, gaps and every count are identical
-  across the three.
+- **Geometry may differ per fit; data may not.** The narrow Plot charts tick every 3 years
+  rather than every year, and the narrow mix chart wraps the crossover annotation into a taller
+  top margin; the narrow heatmap's cells go square. Band membership, shade, gaps and every count
+  are identical across the three.
 - **The OG card draws one render**, the wide one — `buildMixPlotConfig`'s default layout.
 
 ### Aircraft-type mix — build this before the load-factor chart
@@ -625,13 +627,71 @@ drawn cell carries a `<title>` (`2016-12 · 1,234,567 seats`, `… seats, unders
 `filed, wholly quarantined`, `no filings`), so the value under the pointer is readable without
 the legend. Labels and key are server-rendered markup: visible with JS off.
 
+### Load factor
+
+**How full the subject flew, by month, as two lines on one chart**, directly under the
+seasonality heatmap on all four entity pages. It is Observable Plot, it adds no query — the rows
+are the aircraft-mix chart's own, which carry passengers beside seats — and its x scale, year
+ticks, COVID band and width renders are that chart's, so the two axes line up on a page.
+
+| line | value | drawn |
+|---|---|---|
+| Month | `Σ passengers / Σ seats` over that month's stateable bands | 1.1px `--ink-3` |
+| Rolling 12 months | `Σ passengers / Σ seats` over the 12 calendar months ending there, **never an average of monthly load factors** | 2.2px `--ink`, painted over the monthly line |
+
+**The y scale is fixed at 0–100% on every page**, so two subjects compare by eye. A scale fitted
+to the data would make a two-point wobble on a full route look like a collapse.
+
+**Both lines are always drawn, so there is no Month / Rolling-12 toggle.** Weight separates them,
+and a toggle would need JavaScript to show half of what is already on the page.
+
+**The rolling value exists only when all 12 months are stateable, and that is strict on
+purpose.** A looser rule, 10 of 12 say, would compare windows covering different seasons and draw
+the difference as a trend. Its cost is that most routes have no bold line. On the 2026-09
+warehouse, of the subjects whose chart draws, a rolling line appears on:
+
+| page | with a rolling line | chart draws |
+|---|---|---|
+| `/route` | 4,452 (27%) | 16,561 |
+| `/carrier` | 99 | 110 |
+| `/aircraft` | 88 | 103 |
+
+The rest draw the thin line alone and the key says why: *"No rolling line: no 12 consecutive
+months were filed."*, or *"… can be stated."* when the subject also has a wholly quarantined or
+zero-seat month.
+
+**What breaks a line.** Both follow the gaps rule below; a month alone between two breaks is a
+dot, because a one-point line is invisible.
+
+| month | monthly line | rolling line | the key says |
+|---|---|---|---|
+| some filings quarantined, whether or not a clean filing of the same band sits beside them | drawn, from the rest | counts | *N months leave out a quarantined filing.* |
+| every filing quarantined | breaks | breaks | *N months filed but wholly quarantined, drawn as gaps.* |
+| filed with zero seats | breaks: there is no ratio, and 0% would be a measurement | counts, adding nothing to either sum | *N months filed no seats, so there is no load factor.* |
+| not filed | breaks | breaks | *N months with no filings, drawn as gaps.* |
+
+**The subtitle states the window the axis draws**, `<subject> · <first> → <last>`, the first and
+last *filed* months. The year ticks are shared with the mix chart and a short span can fall
+between two of them, which would leave the axis with no date on it at all.
+
+**Key and marker.** HTML beneath the renders: a sample of each line with its latest value and
+that value's month — the last month that has one, never assumed to be `DATA AS OF` — then one
+sentence per non-zero count above. Load factor is derived, so the title carries the
+computed-measure treatment, the subtitle says `computed`, and every value has two decimals.
+
+**When it does not draw.** Fewer than two months with a load factor states that in one sentence
+instead of an empty frame. A fetch that hit its row limit states that no load factor can be
+stated, as the heatmap does.
+
+**Accessibility.** `role="img"` with one `aria-label`: the span, the latest monthly and rolling
+values, the highest and lowest month, and the key's sentences.
+
 ### Multi-series lines
 
 **No hue at all.** Series are distinguished by weight, dash, and a direct end-label:
 2.2px solid → 1.1px solid → 1.1px dashed `4 3` → 1px dotted `1 3`. Same discipline as the
-map arcs. Legend rail carries the key.
-
-Rolling-12 is the default view; Month is the toggle. Gaps are gaps — see the standing rule
+map arcs. The load-factor chart is the two-series case: the first two weights, named in its key
+rather than at the line's end. Gaps are gaps — see the standing rule
 below — it binds every time-series mark, not only lines.
 
 ### Three standing rules
@@ -647,7 +707,13 @@ below — it binds every time-series mark, not only lines.
   over all of them (solo columns included), at the frame's bottom, haloed in `--panel` (stroke 3,
   painted under the glyphs) so it reads over the darkest band. Plot paints marks in array order,
   so a label listed with its band is covered wherever the subject filed seats and shows only
-  through unfiled months.
+  through unfiled months. **The whole label stays inside the frame:** it is centred on the band
+  where that fits, and otherwise sits against the frame edge it would have crossed. A span that
+  starts or ends inside COVID puts the band against an edge, where a centred label is cut off or
+  covers a y tick.
+  The fit is computed at 0.6em a character, which holds only because `svg.plot` sets
+  `text-rendering: geometricPrecision`: without it, at device scale 1, the browser rounds each
+  glyph's advance to a whole pixel and the label is no longer the width the fit assumed.
 - **Annotations must be derived, never hand-written.** The mockup's *"A321 overtakes
   737-800 · 2018"* is computed from the yearly mix (2017: 84% vs 15%; 2018: 51% vs 48%). A
   hand-typed annotation rots silently the first month the data moves.

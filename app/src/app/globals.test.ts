@@ -192,6 +192,15 @@ describe("globals.css covers every bespoke class a component renders", () => {
     expect(rule![1]).toMatch(/font-variant-numeric\s*:[^;]*\btabular-nums\b/);
   });
 
+  // Mutant: drop the declaration. At device scale 1 the browser then rounds each glyph's advance
+  // to a whole pixel, and covidLabel's 0.6em arithmetic (mixPlotConfig.ts) is wrong at some widths.
+  it("gives chart text its exact advance, which the COVID label's width is computed from", () => {
+    const css = withoutComments(readFileSync(path.join(SRC, "app", "globals.css"), "utf8"));
+    const rule = /svg\.plot\s*\{([^}]*)\}/.exec(css);
+    expect(rule).not.toBeNull();
+    expect(rule![1]).toMatch(/text-rendering\s*:\s*geometricPrecision\s*;/);
+  });
+
   it("distinguishes an unreachable chip by more than colour", () => {
     // COMMENTS STRIPPED, like the grid gate two tests below and for the same reason: this file's
     // rules are quoted as prose in its own comments, so a `.chip-off { ... }` block described in

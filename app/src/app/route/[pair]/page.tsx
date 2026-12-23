@@ -9,6 +9,7 @@ import { DataTable, type ColumnSpec } from "@/components/DataTable";
 import { LegendRail } from "@/components/LegendRail";
 import { TopBar } from "@/components/TopBar";
 import { AircraftMixChart } from "@/components/AircraftMixChart";
+import { LoadFactorChart } from "@/components/LoadFactorChart";
 import { SeasonalityHeatmap } from "@/components/SeasonalityHeatmap";
 import { AIRCRAFT_MIX_LIMIT, fetchAircraftMix } from "@/lib/chart/aircraftMix";
 import { mixChartDraws } from "@/lib/chart/mixPlotConfig";
@@ -290,6 +291,13 @@ export async function RouteView({
             {hasMix ? <AircraftMixChart rows={mix} title={title} /> : null}
             {hasMix ? (
               <SeasonalityHeatmap
+                rows={mix}
+                title={title}
+                truncated={mix.length >= AIRCRAFT_MIX_LIMIT}
+              />
+            ) : null}
+            {hasMix ? (
+              <LoadFactorChart
                 rows={mix}
                 title={title}
                 truncated={mix.length >= AIRCRAFT_MIX_LIMIT}

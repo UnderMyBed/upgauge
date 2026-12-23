@@ -22,7 +22,15 @@ import { heatmapGrid, heatmapKeyNotes, heatmapLabel } from "@/lib/chart/seasonal
 // ---------------------------------------------------------------------------------------
 
 function band(month: string, code: string, seats: number | null): MixRow {
-  return { month, code, label: code, seats, departures: seats === null ? null : 10 };
+  return {
+    month,
+    code,
+    label: code,
+    seats,
+    departures: seats === null ? null : 10,
+    passengers: seats,
+    quarantinedRows: seats === null ? 1 : 0,
+  };
 }
 
 function month(month: string, a: number | null, b: number | null): MixRow[] {

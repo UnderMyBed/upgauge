@@ -35,6 +35,15 @@ export function renderPlotToSvg(config: Plot.PlotOptions): string {
   return node.outerHTML;
 }
 
+/** Neither Plot nor jsdom offers a `role` option, and the attribute belongs on the SVG
+ * element itself, not on a wrapper: `role="img"` is what makes the subtree presentational, so
+ * a screen reader announces the chart's one `aria-label` instead of reading out every axis tick
+ * group Plot labels. Written as a single anchored replacement of Plot's own root tag, which
+ * always begins `<svg class="..."` (`renderPlotToSvg` returns `node.outerHTML`). */
+export function withImgRole(svg: string): string {
+  return svg.replace(/^<svg /, '<svg role="img" ');
+}
+
 /** What the shared document is currently holding. Exported for exactly one caller,
  * `svg.test.ts`, because the property this module's design rests on -- that renders do not
  * accumulate -- is a property OF THE DOCUMENT, and NOTHING about the returned node can

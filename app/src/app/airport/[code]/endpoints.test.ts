@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { aircraftMixQuery } from "@/lib/chart/aircraftMix";
+import { loadFactorSeries } from "@/lib/chart/loadFactor";
 import { addSum } from "@/lib/nullSum";
 import {
   airportCarrierMonthsQuery,
@@ -10,7 +12,7 @@ import {
   type EndpointRow,
 } from "@/app/airport/[code]/endpoints";
 import { belowFloor } from "@/lib/floor";
-import { dataAsOf } from "@/lib/db";
+import { dataAsOf, runPivot } from "@/lib/db";
 
 /** SEA. Resolved, never hard-coded, everywhere it matters -- pinned here only because these
  * are synthetic rows with no database behind them. */
@@ -142,6 +144,19 @@ describe("the chart's mix, against the warehouse", () => {
     expect(mix.rows.reduce<number | null>((a, r) => addSum(a, r.departures), null)).toBe(4086744);
     expect(mix.rows.length).toBe(3000);
     expect(mix.truncated).toBe(false);
+  });
+
+  // Both sides use the same endpoint filter, so a double count inside its SQL would move both and
+  // is not visible here; the totals test above is what counts same-airport filings once.
+  it("folds the mix rows to the load factor the pivot states for the same filter", async () => {
+    const mix = await fetchAirportMix(14747, "2026-08", "2026-09");
+    const point = loadFactorSeries(mix.rows)?.monthly.find((p) => p.month === "2026-09");
+    const pivot = await runPivot({
+      ...aircraftMixQuery([["endpoint_airport_id", ["14747"]]], "2026-09", "2026-09"),
+      dimensions: ["year_month"],
+      measures: ["load_factor"],
+    });
+    expect(point?.lf).toBeCloseTo(Number(pivot.rows[0].load_factor), 10);
   });
 
   it("survives a truncated result rather than 500ing under a 30-day cache", async () => {

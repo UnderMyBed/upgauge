@@ -322,9 +322,8 @@ body { background: var(--panel); color: var(--ink); }
 }
 
 /* ---------- entity header (docs/design/mockups/entity-route.html: .entity/.code/.ename)
-   -- the code + names above the chart and the carrier table. The mockup's remaining chart
-   blocks (the multi-series load-factor lines and the seasonality heatmap) are still unbuilt;
-   the aircraft-mix chart landed in M4c and is styled by `.chart` below. ---------- */
+   -- the code + names above the chart and the carrier table. The page's three
+   charts are styled by `.chart` below. ---------- */
 .entity {
   display: flex;
   align-items: baseline;
@@ -361,7 +360,7 @@ body { background: var(--panel); color: var(--ink); }
 /* ---------- the chart block (docs/design/mockups/entity-route.html: .chart/.chead/.ckey)
    -- the frame around a server-rendered Observable Plot SVG. The chart's own encoding lives
    in the component and in globals.css's --g* ramp above; nothing here is chart-type
-   specific, so the load-factor chart and the seasonality heatmap reuse it unchanged. */
+   specific, so the load-factor chart and the seasonality heatmap share it. */
 .chart {
   margin-bottom: 22px;
 }
@@ -390,6 +389,8 @@ svg.plot {
   display: block;
   width: 100%;
   height: auto;
+  /* Exact glyph advances: the COVID label's fit is computed at 0.6em a character. */
+  text-rendering: geometricPrecision;
 }
 /* One render per width band (docs/design/system.md § Charts; lib/chart/fit.ts). A chart SVG
    scales its text with the column, so each chart is drawn three times over three viewBox
@@ -450,6 +451,26 @@ svg.plot {
   font-family: var(--font-mono);
   font-size: 9.5px;
   color: var(--ink-3);
+}
+
+/* The load-factor chart's key: line samples, not swatches, in the strokes loadFactorPlot.ts
+   draws. The key's text is figures, so it takes the mono face. */
+.loadfactor .ckey {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.ckey .lf-monthly,
+.ckey .lf-rolling {
+  width: 16px;
+  height: 0;
+  vertical-align: 3px;
+  outline: none;
+}
+.ckey .lf-monthly {
+  border-top: 1.1px solid var(--ink-3);
+}
+.ckey .lf-rolling {
+  border-top: 2.2px solid var(--ink);
 }
 
 /* The seasonality heatmap (system.md § Seasonality heatmap): a hand-built SVG grid inside the

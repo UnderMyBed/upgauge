@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { runPivot } from "@/lib/db";
 import { addSum, ratio } from "@/lib/nullSum";
+import { loadFactorSeries } from "@/lib/chart/loadFactor";
 import { mixAbsenceNote, prepareMixPlot } from "@/lib/chart/mixPlotConfig";
 import {
   fetchAircraftMix,
@@ -80,11 +82,24 @@ describe("fetchAircraftMix", () => {
     // CLAUDE.md says is the truth.
     expect(q.grain).toBe("segment");
     expect(q.dimensions).toEqual(["year_month", "aircraft_type"]);
-    expect(q.measures).toEqual(["seats", "departures_performed"]);
+    expect(q.measures).toEqual(["seats", "departures_performed", "passengers"]);
     expect(q.grouping).toBe("operating");
     expect(q.filters).toEqual(JFK_LAX);
     expect(q.timeFrom).toBe(FULL_FROM);
     expect(q.timeTo).toBe(FULL_TO);
+  });
+});
+
+describe("the mix's passengers, against the warehouse", () => {
+  it("sums to the load factor the pivot itself states", async () => {
+    const rows = await fetchAircraftMix(JFK_LAX, "2026-08", "2026-09");
+    const point = loadFactorSeries(rows)?.monthly.find((p) => p.month === "2026-09");
+    const pivot = await runPivot({
+      ...aircraftMixQuery(JFK_LAX, "2026-09", "2026-09"),
+      dimensions: ["year_month"],
+      measures: ["load_factor"],
+    });
+    expect(point?.lf).toBeCloseTo(Number(pivot.rows[0].load_factor), 10);
   });
 });
 
@@ -107,8 +122,8 @@ describe("toBands", () => {
     // LARGEST gauge -- then seats-descending and gauge-ascending are exact opposites. Hence:
     // Big has 10x the seats AND the bigger metal.
     const rows: MixRow[] = [
-      { month: "2020-01", code: "A", label: "Small", seats: 1000, departures: 10 }, // gauge 100
-      { month: "2020-01", code: "B", label: "Big", seats: 10000, departures: 40 }, // gauge 250
+      { month: "2020-01", code: "A", label: "Small", seats: 1000, departures: 10, passengers: 1, quarantinedRows: 0 }, // gauge 100
+      { month: "2020-01", code: "B", label: "Big", seats: 10000, departures: 40, passengers: 1, quarantinedRows: 0 }, // gauge 250
     ];
     const { bands } = toBands(rows);
     const small = bands.find((b) => b.code === "A")!;
@@ -127,6 +142,8 @@ describe("toBands", () => {
       label: `T${i}`,
       seats: (8 - i) * 1000,
       departures: 10,
+      passengers: 1,
+      quarantinedRows: 0,
     }));
     const { bands, other } = toBands(rows);
     expect(bands.map((b) => b.code).sort()).toEqual(["T0", "T1", "T2", "T3", "T4"]);
@@ -147,8 +164,8 @@ describe("toBands", () => {
 
   it("emits zero, not a gap, for a month a type did not fly", () => {
     const rows: MixRow[] = [
-      { month: "2020-01", code: "A", label: "A", seats: 100, departures: 1 },
-      { month: "2020-02", code: "B", label: "B", seats: 100, departures: 1 },
+      { month: "2020-01", code: "A", label: "A", seats: 100, departures: 1, passengers: 1, quarantinedRows: 0 },
+      { month: "2020-02", code: "B", label: "B", seats: 100, departures: 1, passengers: 1, quarantinedRows: 0 },
     ];
     const { bands } = toBands(rows);
     // Falsifiable: a sparse implementation gives each band 1 point; stacking then misaligns.
@@ -179,9 +196,9 @@ describe("toBands", () => {
     //   - zero-filling the window puts 2020-02/2020-03 into every series with seats 0, which
     //     the per-series month assertions below reject.
     const rows: MixRow[] = [
-      { month: "2020-01", code: "A", label: "A", seats: 100, departures: 1 },
-      { month: "2020-04", code: "A", label: "A", seats: 200, departures: 2 },
-      { month: "2020-05", code: "A", label: "A", seats: 300, departures: 3 },
+      { month: "2020-01", code: "A", label: "A", seats: 100, departures: 1, passengers: 1, quarantinedRows: 0 },
+      { month: "2020-04", code: "A", label: "A", seats: 200, departures: 2, passengers: 1, quarantinedRows: 0 },
+      { month: "2020-05", code: "A", label: "A", seats: 300, departures: 3, passengers: 1, quarantinedRows: 0 },
     ];
     const { bands, axis } = toBands(rows);
     expect(axis.span).toEqual(["2020-01", "2020-02", "2020-03", "2020-04", "2020-05"]);
@@ -206,6 +223,8 @@ describe("toBands", () => {
       label: "A",
       seats: 100,
       departures: 1,
+      passengers: 1,
+      quarantinedRows: 0,
     }));
     const { axis } = toBands(rows);
     expect(axis.gaps).toEqual([]);
@@ -218,8 +237,8 @@ describe("toBands", () => {
     // that forgets to normalize gives "2020-13", and one that resets the month without carrying
     // the year loops. Neither produces this list.
     const rows: MixRow[] = [
-      { month: "2019-11", code: "A", label: "A", seats: 1, departures: 1 },
-      { month: "2020-02", code: "A", label: "A", seats: 1, departures: 1 },
+      { month: "2019-11", code: "A", label: "A", seats: 1, departures: 1, passengers: 1, quarantinedRows: 0 },
+      { month: "2020-02", code: "A", label: "A", seats: 1, departures: 1, passengers: 1, quarantinedRows: 0 },
     ];
     expect(toBands(rows).axis.span).toEqual(["2019-11", "2019-12", "2020-01", "2020-02"]);
   });
@@ -231,6 +250,8 @@ describe("toBands", () => {
       label: `T${i}`,
       seats: 1000,
       departures: 10,
+      passengers: 1,
+      quarantinedRows: 0,
     }));
     const { bands, other } = toBands(rows);
     expect(other.typeCount).toBe(0);
@@ -256,11 +277,11 @@ describe("toBands", () => {
     // drawn from no evidence at all. Unknown sorts last, matching DuckDB's own NULLS LAST
     // default for ORDER BY ASC.
     const rows: MixRow[] = [
-      { month: "2020-01", code: "A", label: "A", seats: 5000, departures: 50 }, // gauge 100
-      { month: "2020-01", code: "B", label: "B", seats: 4000, departures: 20 }, // gauge 200
-      { month: "2020-01", code: "C", label: "C", seats: 3000, departures: 10 }, // gauge 300
-      { month: "2020-01", code: "D", label: "D", seats: 2000, departures: 5 }, // gauge 400
-      { month: "2020-01", code: "Z", label: "Z", seats: 0, departures: 0 }, // gauge unknown
+      { month: "2020-01", code: "A", label: "A", seats: 5000, departures: 50, passengers: 1, quarantinedRows: 0 }, // gauge 100
+      { month: "2020-01", code: "B", label: "B", seats: 4000, departures: 20, passengers: 1, quarantinedRows: 0 }, // gauge 200
+      { month: "2020-01", code: "C", label: "C", seats: 3000, departures: 10, passengers: 1, quarantinedRows: 0 }, // gauge 300
+      { month: "2020-01", code: "D", label: "D", seats: 2000, departures: 5, passengers: 1, quarantinedRows: 0 }, // gauge 400
+      { month: "2020-01", code: "Z", label: "Z", seats: 0, departures: 0, passengers: 1, quarantinedRows: 0 }, // gauge unknown
     ];
     const { bands } = toBands(rows);
     expect(bands.map((b) => b.code)).toEqual(["A", "B", "C", "D", "Z"]);
@@ -397,7 +418,7 @@ describe("fetchAircraftMix stacked by operating carrier", () => {
     // carrier is the grain and the truth.
     expect(q.grain).toBe("segment");
     expect(q.grouping).toBe("operating");
-    expect(q.measures).toEqual(["seats", "departures_performed"]);
+    expect(q.measures).toEqual(["seats", "departures_performed", "passengers"]);
   });
 
   it("defaults to the aircraft-type stack, so M4c's three-argument callers are unchanged", () => {
@@ -479,13 +500,21 @@ describe("toBands over the real B737-8 carrier mix", () => {
  * still emits the right number of paths with the right fills, so counting paths or listing
  * series passes under this bug. */
 function nullCell(month: string, code: string): MixRow {
-  return { month, code, label: code, seats: null, departures: null };
+  return { month, code, label: code, seats: null, departures: null, passengers: null, quarantinedRows: 1 };
 }
 
 function cell(month: string, code: string, seats: number | null): MixRow {
   // `departures` tracks `seats`: both measures carry the identical FILTER, so they go NULL
   // together (docs/data/invariants.md, "zero partially-NULL groups").
-  return { month, code, label: code, seats, departures: seats === null ? null : 2 };
+  return {
+    month,
+    code,
+    label: code,
+    seats,
+    departures: seats === null ? null : 2,
+    passengers: seats,
+    quarantinedRows: seats === null ? 1 : 0,
+  };
 }
 
 describe("a month with nothing stateable breaks the area, like an unfiled month", () => {

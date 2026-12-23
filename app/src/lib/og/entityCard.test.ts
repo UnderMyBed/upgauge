@@ -25,8 +25,8 @@ const EMPTY: EntityTotals = {
  * already-shaped mix rows, and each route's own test drives the live database. */
 function rows(months: string[]): MixRow[] {
   return months.flatMap((month) => [
-    { month, code: "614", label: "B737-8", seats: 1000, departures: 6 },
-    { month, code: "694", label: "A321", seats: 400, departures: 2 },
+    { month, code: "614", label: "B737-8", seats: 1000, departures: 6, passengers: 1, quarantinedRows: 0 },
+    { month, code: "694", label: "A321", seats: 400, departures: 2, passengers: 1, quarantinedRows: 0 },
   ]);
 }
 
@@ -130,6 +130,8 @@ describe("cardChart's absence note", () => {
     label: "738",
     seats: 100,
     departures: 1,
+    passengers: 1,
+    quarantinedRows: 0,
   });
 
   it("says which of the two findings it is when there is one filed month", () => {
@@ -171,6 +173,8 @@ describe("cardChart's absence note", () => {
     label: "442",
     seats: null,
     departures: null,
+    passengers: null,
+    quarantinedRows: 1,
   });
 
   // THE COUNTS THE CARD RENDERS, which had no coverage at any level: review hard-coded this

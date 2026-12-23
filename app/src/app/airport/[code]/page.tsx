@@ -17,6 +17,7 @@ import { DataTable, type ColumnSpec } from "@/components/DataTable";
 import { LegendRail } from "@/components/LegendRail";
 import { TopBar } from "@/components/TopBar";
 import { AircraftMixChart } from "@/components/AircraftMixChart";
+import { LoadFactorChart } from "@/components/LoadFactorChart";
 import { SeasonalityHeatmap } from "@/components/SeasonalityHeatmap";
 import { networkArcsDrawn } from "@/lib/map/networkMap";
 import { NetworkMap } from "@/components/NetworkMap";
@@ -424,6 +425,9 @@ export async function AirportView({
             )}
             {hasMix ? (
               <SeasonalityHeatmap rows={mix.rows} title={airport.code} truncated={mix.truncated} />
+            ) : null}
+            {hasMix ? (
+              <LoadFactorChart rows={mix.rows} title={airport.code} truncated={mix.truncated} />
             ) : null}
             {isEmpty ? (
               <AirportEmptyState airport={airport} timeFrom={trailing12} timeTo={asOf} />

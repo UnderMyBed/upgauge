@@ -172,7 +172,7 @@ describe("/airport/<code>", () => {
   it("draws the fleet-mix chart above the table, over the full window", async () => {
     const asOf = await dataAsOf();
     const { container } = render(await renderSEA());
-    const svg = container.querySelector(".chart:not(.heatmap) svg[role='img']");
+    const svg = container.querySelector(".chart:not(.heatmap):not(.loadfactor) svg[role='img']");
     const table = container.querySelector("table");
     expect(svg).not.toBeNull();
     expect(table).not.toBeNull();
@@ -191,7 +191,7 @@ describe("/airport/<code>", () => {
     // endpoints (2026-07) and 2,675,160 departing only (2025-07), so a 4M tick exists on the
     // honest chart and CANNOT exist on an origin-only one.
     const { container } = render(await renderSEA());
-    const ticks = [...(container.querySelectorAll(".chart:not(.heatmap) svg text") ?? [])].map(
+    const ticks = [...(container.querySelectorAll(".chart:not(.heatmap):not(.loadfactor) svg text") ?? [])].map(
       (t) => t.textContent,
     );
     expect(ticks).toContain("4M");
@@ -246,7 +246,7 @@ describe("/airport/<code>", () => {
     const { container } = render(await renderSEA());
     const rail = container.querySelector("aside.legend")!;
     expect(rail.textContent).toContain("Fleet shading");
-    expect(container.querySelector(".chart:not(.heatmap) svg[role='img']")).not.toBeNull();
+    expect(container.querySelector(".chart:not(.heatmap):not(.loadfactor) svg[role='img']")).not.toBeNull();
   });
 });
 
@@ -431,7 +431,7 @@ describe("/airport/<code> whose whole network is one quarantined route pair", ()
     // THE sentence, not merely some sentence. Two months were FILED and neither can be stated,
     // so `mixAbsenceNote` names that cause rather than the bare month count -- and a gate that
     // counted filed months instead of statable ones would draw a frame here.
-    expect(container.querySelector(".chart:not(.heatmap)")!.textContent).toContain(
+    expect(container.querySelector(".chart:not(.heatmap):not(.loadfactor)")!.textContent).toContain(
       "2 months of filings in this window, every one wholly quarantined — every filing failed " +
         "an invariant",
     );
@@ -475,7 +475,7 @@ describe("/airport/<code> with nothing in the trailing 12 months", () => {
     // over a chart that stops in 2019 is the same fabrication as interpolating a gap (M4c).
     const asOf = await dataAsOf();
     const { container } = render(await AirportPage({ params: Promise.resolve({ code: "ISN" }) }));
-    expect(container.querySelector(".chart:not(.heatmap) svg[role='img']")).not.toBeNull();
+    expect(container.querySelector(".chart:not(.heatmap):not(.loadfactor) svg[role='img']")).not.toBeNull();
     const line = container.querySelector(".window")?.textContent ?? "";
     const chartHalf = line.slice(line.indexOf("chart:"));
     expect(chartHalf).toContain("2015-01 → 2019-10");
@@ -528,7 +528,7 @@ describe("/airport/<code> truncation disclosure", () => {
     // to draw, or the heatmap is absent and order is unassertable.
     const { container } = render(await view(undefined, 50));
     const note = [...container.querySelectorAll(".foot")].find(
-      (p) => !p.closest(".heatmap") && /The chart hit its/.test(p.textContent ?? ""),
+      (p) => !p.closest(".heatmap, .loadfactor") && /The chart hit its/.test(p.textContent ?? ""),
     );
     const heatmap = container.querySelector(".chart.heatmap");
     expect(note).toBeDefined();
@@ -536,6 +536,13 @@ describe("/airport/<code> truncation disclosure", () => {
     expect(note!.compareDocumentPosition(heatmap!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
+  });
+
+  it("tells the load-factor chart its rows are cut, so it states no figure", async () => {
+    const { container } = render(await view(undefined, 50));
+    const loadFactor = container.querySelector(".chart.loadfactor");
+    expect(loadFactor?.textContent).toContain("The load factors cannot be stated");
+    expect(loadFactor!.querySelector("svg")).toBeNull();
   });
 });
 
@@ -1048,7 +1055,7 @@ describe("/airport/<code>: the legend rail's arc group follows the ARCS (#123)",
 describe("/airport/<code>: the seats-by-month heatmap", () => {
   it("renders under the aircraft-mix chart, with its own accessible name", async () => {
     const { container } = render(await renderSEA());
-    const mixChart = container.querySelector(".chart:not(.heatmap)");
+    const mixChart = container.querySelector(".chart:not(.heatmap):not(.loadfactor)");
     const heatmap = container.querySelector(".chart.heatmap");
     expect(mixChart).not.toBeNull();
     expect(heatmap).not.toBeNull();
@@ -1061,5 +1068,27 @@ describe("/airport/<code>: the seats-by-month heatmap", () => {
     // value (the grid replaced by its can't-be-stated note) fails here too.
     const label = heatmap!.querySelector("svg[role='img']")?.getAttribute("aria-label") ?? "";
     expect(label.startsWith("Seats by month, ")).toBe(true);
+  });
+});
+
+// The mount only: the encoding belongs to LoadFactorChart.test.tsx and loadFactorPlot.test.ts.
+describe("/airport/<code>: the load-factor chart", () => {
+  it("renders under the heatmap, named for this page's subject", async () => {
+    const { container } = render(await renderSEA());
+    const heatmap = container.querySelector(".chart.heatmap");
+    const loadFactor = container.querySelector(".chart.loadfactor");
+    expect(heatmap).not.toBeNull();
+    expect(loadFactor).not.toBeNull();
+    expect(heatmap!.compareDocumentPosition(loadFactor!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    // The svgs exist only when the lines are drawn, so a wrong `truncated` flag fails here too.
+    const labels = [...loadFactor!.querySelectorAll("svg[role='img']")].map(
+      (svg) => svg.getAttribute("aria-label") ?? "",
+    );
+    expect(labels).toHaveLength(3);
+    for (const label of labels) {
+      expect(label.startsWith("Load factor by month, SEA, ")).toBe(true);
+    }
   });
 });
