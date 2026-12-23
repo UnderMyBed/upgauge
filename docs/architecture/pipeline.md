@@ -243,6 +243,14 @@ deploy.
    invisible to `make verify` and only shows up later as `DATA AS OF` silently failing to
    advance. A name in `build.py`'s `RETIRED_ARTIFACTS` present only on disk is not staleness:
    a fresh build deletes it, and exactly those names are skipped — any other extra is named.
+   **A file written by a different DuckDB is compared by rows, not bytes.** The Parquet encoding
+   changes between DuckDB majors, so after a pin move the published asset cannot match a fresh
+   build's bytes until the next month is published. Each file's `created_by` names its writer;
+   only when the two writers differ are both files re-exported through the pinned writer and
+   those exports compared, which still catches a changed value, type, column or row order.
+   Different bytes from the *same* writer stay a failure. Checks 1 and 3 never relax. Measured
+   on the 2026-09 asset (written by 1.5.5, rebuilt under 2.0.1): all 16 files differ in bytes
+   and none in rows.
 3. **Database:** `pipeline.marts.verify_database` builds `upgauge.duckdb` twice
    from the same Parquet and, for every catalog object, exports it through a
    `COPY (SELECT * FROM <object>) TO ... (FORMAT PARQUET)` on a connection with

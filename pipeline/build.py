@@ -14,6 +14,8 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import duckdb
+
 from pipeline.dims import (
     build_aircraft_type_dim,
     build_airport_dim,
@@ -22,7 +24,12 @@ from pipeline.dims import (
 )
 from pipeline.fetch import T100D_SEGMENT_US, Table, latest_raw
 from pipeline.lookups import AIRCRAFT_TYPES, CARRIER_DECODE, MASTER_COORDINATE
-from pipeline.normalize import NormalizeError, discover_raw_years, normalize_year
+from pipeline.normalize import (
+    NormalizeError,
+    _writer_connection,
+    discover_raw_years,
+    normalize_year,
+)
 
 FACTS_SUBDIR = "t100_segment"
 DIMS_SUBDIR = "dims"
@@ -117,6 +124,40 @@ def stale_against_fresh(fresh: dict[str, str], on_disk: dict[str, str]) -> list[
     )
 
 
+def _same_rows_from_another_writer(fresh: Path, on_disk: Path, scratch: Path) -> bool:
+    """True when a different DuckDB wrote `on_disk` and it still holds exactly `fresh`'s rows.
+
+    The Parquet encoding changes between DuckDB majors, so a published asset's bytes stop
+    matching a fresh build the day the pin moves, with nothing wrong. Every Parquet file names
+    its writer, so only that case is compared by content: both files are re-exported through
+    this DuckDB's own byte-stable writer, which covers column names, types, values and row
+    order. The SAME writer producing different bytes is drift, and is never excused here.
+    """
+    con = _writer_connection()
+    try:
+        writers, digests = [], []
+        for name, path in (("fresh", fresh), ("on-disk", on_disk)):
+            writers.append(
+                con.execute(
+                    "SELECT created_by FROM parquet_file_metadata(?)", [str(path)]
+                ).fetchone()
+            )
+            export = scratch / f"{name}.parquet"
+            # hive_partitioning off: only the fact paths carry `year=`, and the comparison is of
+            # what the FILE holds.
+            con.execute(
+                f"COPY (SELECT * FROM read_parquet(?, hive_partitioning = false)) "
+                f"TO '{export}' (FORMAT PARQUET)",
+                [str(path)],
+            )
+            digests.append(hashlib.sha256(export.read_bytes()).hexdigest())
+    except duckdb.Error:
+        return False  # unreadable is stale, and the caller names it
+    finally:
+        con.close()
+    return writers[0] != writers[1] and digests[0] == digests[1]
+
+
 def verify_reproducible(raw_dir: Path, work_dir: Path | None = None) -> ReproducibilityReport:
     """Build twice from the same raw inputs and compare every artifact byte-for-byte.
 
@@ -191,6 +232,16 @@ def main(argv: list[str] | None = None) -> int:
         fresh = _digest_tree(work_dir / "build-a")
         on_disk = _digest_tree(args.out_dir)
         stale = stale_against_fresh(fresh, on_disk)
+        other_writer = [
+            name
+            for name in stale
+            if name in fresh
+            and name in on_disk
+            and _same_rows_from_another_writer(
+                work_dir / "build-a" / name, args.out_dir / name, work_dir
+            )
+        ]
+        stale = [name for name in stale if name not in other_writer]
         if stale:
             log.error(
                 "NOT reproducible — %d Parquet artifact(s) at %s differ from a fresh build of %s:",
@@ -207,6 +258,11 @@ def main(argv: list[str] | None = None) -> int:
             args.raw_dir,
             len(fresh),
         )
+        if other_writer:
+            log.info(
+                "parquet: %d written by another DuckDB, so compared by rows, not bytes",
+                len(other_writer),
+            )
 
         # Short-circuit on purpose: the database gate's marts are views/tables built FROM
         # this Parquet, so a drifting artifact here makes any database-gate result
