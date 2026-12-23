@@ -452,6 +452,26 @@ svg.plot {
   color: var(--ink-3);
 }
 
+/* The load-factor chart's key: line samples, not swatches, in the strokes loadFactorPlot.ts
+   draws. The key's text is figures, so it takes the mono face. */
+.loadfactor .ckey {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.ckey .lf-monthly,
+.ckey .lf-rolling {
+  width: 16px;
+  height: 0;
+  vertical-align: 3px;
+  outline: none;
+}
+.ckey .lf-monthly {
+  border-top: 1.1px solid var(--ink-3);
+}
+.ckey .lf-rolling {
+  border-top: 2.2px solid var(--ink);
+}
+
 /* The seasonality heatmap (system.md § Seasonality heatmap): a hand-built SVG grid inside the
    same .chart frame. Responsive through its viewBox -- width follows the column, height
    follows the aspect ratio, nothing pinned. The mark rules are scoped to .heatmap because

@@ -21,7 +21,7 @@ import { FIT_VIEW_W, type Fit } from "@/lib/chart/fit";
  * are Plot's, not the mockup's hand-rolled padding: left clears a `~s` seat tick ("1.2M"),
  * bottom clears the year ticks, and top clears the crossover annotation, which sits inside
  * the frame at the top the way the mockup draws it. */
-const MARGIN = { left: 46, right: 10, top: 18, bottom: 22 };
+export const MARGIN = { left: 46, right: 10, top: 18, bottom: 22 };
 
 /** One render's geometry. The chart's SVG is `width: 100%` over its viewBox, so its 10-unit
  * labels render at `10 * column / width` CSS px: a single 960-unit render is ~3.5px on a phone.
@@ -147,6 +147,39 @@ export function understatedNote(months: number): string {
 
 function midpoint(a: Date, b: Date): Date {
   return new Date((a.getTime() + b.getTime()) / 2);
+}
+
+/** Clamped to the window, and dropped when the two do not overlap: an unconditional rect would
+ * put a --panel-2 slab at a meaningless x on any chart that starts after 2021. */
+export function covidBand(first: string, last: string): CovidBand | null {
+  const covidFrom = maxDate(monthStart(COVID_FROM), monthStart(first));
+  const covidTo = minDate(monthStart(COVID_TO), monthStart(last));
+  return covidFrom < covidTo ? { covidFrom, covidTo } : null;
+}
+
+/** Background: a chart lists this before its data marks. */
+export function covidRect(covid: CovidBand | null): Plot.Markish[] {
+  if (covid === null) return [];
+  return [Plot.rect([covid], { x1: "covidFrom", x2: "covidTo", fill: "var(--panel-2)" })];
+}
+
+/** Foreground: a chart lists this after its data marks, which would otherwise cover it (#213).
+ * Bottom of the frame, because the crossover annotation owns the top. Haloed in the panel colour,
+ * stroke painted under the glyphs, so it reads over the darkest band. */
+export function covidLabel(covid: CovidBand | null): Plot.Markish[] {
+  if (covid === null) return [];
+  return [
+    Plot.text([{ t: midpoint(covid.covidFrom, covid.covidTo) }], {
+      x: "t",
+      text: () => COVID_LABEL,
+      frameAnchor: "bottom",
+      dy: -4,
+      fill: "var(--ink-2)",
+      stroke: "var(--panel)",
+      strokeWidth: 3,
+      paintOrder: "stroke",
+    }),
+  ];
 }
 
 /** One (band, run) sample, ready for Plot.areaY. `z` keys the contiguous run a point belongs
@@ -340,27 +373,10 @@ export function buildMixPlotConfig(
     // areas; its label is foreground, so it is listed after every area, solo columns included.
     // Listed with the band, the stack covered the label wherever the subject filed seats (#213).
     marks: [
-      ...(covid === null
-        ? []
-        : [Plot.rect([covid], { x1: "covidFrom", x2: "covidTo", fill: "var(--panel-2)" })]),
+      ...covidRect(covid),
       area(runPoints, {}),
       ...(soloPoints.length === 0 ? [] : [area(soloPoints, { stroke: "k", strokeWidth: 1.5 })]),
-      ...(covid === null
-        ? []
-        : [
-            // Bottom of the frame, because the crossover annotation owns the top. Haloed in the
-            // panel colour, stroke painted under the glyphs, so it reads over the darkest band.
-            Plot.text([{ t: midpoint(covid.covidFrom, covid.covidTo) }], {
-              x: "t",
-              text: () => COVID_LABEL,
-              frameAnchor: "bottom",
-              dy: -4,
-              fill: "var(--ink-2)",
-              stroke: "var(--panel)",
-              strokeWidth: 3,
-              paintOrder: "stroke",
-            }),
-          ]),
+      ...covidLabel(covid),
       ...(crossover === null || crossoverAt === null
         ? []
         : [
@@ -424,7 +440,7 @@ export interface PreparedMix {
 /** Every month is a point at its first day, UTC. UTC and not local: a local-midnight Date
  * shifts a month's sample across the year boundary west of Greenwich, which would move the
  * COVID band and the annotation rule by a whole tick in some timezones and not others. */
-function monthStart(month: string): Date {
+export function monthStart(month: string): Date {
   return new Date(`${month}-01T00:00:00Z`);
 }
 
@@ -586,11 +602,6 @@ export function prepareMixPlot(
   const first = months[0];
   const last = months[months.length - 1];
 
-  // Clamped to the window, and dropped when the two do not overlap: an unconditional rect
-  // would put a --panel-2 slab at a meaningless x on any chart that starts after 2021.
-  const covidFrom = maxDate(monthStart(COVID_FROM), monthStart(first));
-  const covidTo = minDate(monthStart(COVID_TO), monthStart(last));
-
   const crossoverAt = crossover === null ? null : monthStart(`${crossover.year}-01`);
   // Past the halfway point the label would run off the right edge -- ~30 characters against
   // the ~10% of the frame a 2025 crossover leaves. Flip the anchor rather than clip the text.
@@ -615,7 +626,7 @@ export function prepareMixPlot(
         stack,
         axis,
         crossover,
-        covid: covidFrom < covidTo ? { covidFrom, covidTo } : null,
+        covid: covidBand(first, last),
         // A one-month run has no width: filled, it serializes to a degenerate path and
         // disappears. 42% of route pairs have at least one isolated month (aircraftMix.ts §
         // MonthAxis), and erasing a filing is the same dishonesty as inventing one, so these

@@ -1,4 +1,4 @@
-import { renderPlotToSvg } from "@/lib/chart/svg";
+import { renderPlotToSvg, withImgRole } from "@/lib/chart/svg";
 import { BY_AIRCRAFT_TYPE, type MixDimension, type MixRow } from "@/lib/chart/aircraftMix";
 import type { Fit } from "@/lib/chart/fit";
 import {
@@ -35,15 +35,6 @@ import { ChartFit } from "@/components/ChartFit";
  * pure and blocking, so this can be used as ordinary JSX from an async Server Component (an async
  * child cannot be, under the renderer this project's page tests use -- see
  * route/[pair]/page.tsx's note on calling `RouteView` directly). */
-
-/** Neither Plot nor jsdom offers a `role` option, and the attribute belongs on the SVG
- * element itself, not on a wrapper: `role="img"` is what makes the subtree presentational, so
- * a screen reader announces the one description below instead of reading out every axis tick
- * group Plot labels. Written as a single anchored replacement of Plot's own root tag, which
- * always begins `<svg class="..."` (svg.ts returns `node.outerHTML`). */
-function withImgRole(svg: string): string {
-  return svg.replace(/^<svg /, '<svg role="img" ');
-}
 
 export function AircraftMixChart({
   rows,
