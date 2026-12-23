@@ -28,6 +28,7 @@ function rows(first: string, last: string): MixRow[] {
     seats: 1000,
     departures: 6,
     passengers: 800,
+    quarantinedRows: 0,
   }));
 }
 

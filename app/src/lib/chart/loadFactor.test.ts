@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { MixRow } from "@/lib/chart/aircraftMix";
+import { fetchAircraftMix, type MixRow } from "@/lib/chart/aircraftMix";
+import { dataAsOf, runPivot } from "@/lib/db";
+import { EARLIEST_MONTH } from "@/lib/entityFacts";
 import {
   loadFactorAbsence,
   loadFactorLabel,
@@ -8,8 +10,23 @@ import {
   type LoadFactorSeries,
 } from "@/lib/chart/loadFactor";
 
-function row(month: string, seats: number | null, passengers: number | null, code = "614"): MixRow {
-  return { month, code, label: code, seats, departures: seats === null ? null : 1, passengers };
+function row(
+  month: string,
+  seats: number | null,
+  passengers: number | null,
+  code = "614",
+  // A band is NULL only because its filings were quarantined.
+  quarantinedRows = seats === null || passengers === null ? 1 : 0,
+): MixRow {
+  return {
+    month,
+    code,
+    label: code,
+    seats,
+    departures: seats === null ? null : 1,
+    passengers,
+    quarantinedRows,
+  };
 }
 
 /** `n` consecutive calendar months starting at `from`. */
@@ -98,6 +115,26 @@ describe("loadFactorSeries", () => {
     expect(s.counts.unknown).toBe(0);
   });
 
+  it("counts a month whose quarantined filing sits beside a clean one in the same band", () => {
+    const s = series([row("2020-01", 100, 80, "a", 1), row("2020-02", 100, 50)]);
+    expect(s.monthly[0]).toMatchObject({ month: "2020-01", lf: 0.8 });
+    expect(s.counts).toEqual({ unfiled: 0, unknown: 0, zeroSeats: 0, partial: 1 });
+  });
+
+  it("counts months, not bands or filings", () => {
+    const s = series([
+      row("2020-01", 100, 80, "a", 1),
+      row("2020-01", 100, 80, "b", 3),
+      row("2020-02", 100, 50),
+    ]);
+    expect(s.counts.partial).toBe(1);
+  });
+
+  it("does not count a clean month, or a wholly quarantined one, as partial", () => {
+    const s = series([...flat(["2020-01", "2020-02"]), row("2020-03", null, null)]);
+    expect(s.counts).toEqual({ unfiled: 0, unknown: 1, zeroSeats: 0, partial: 0 });
+  });
+
   it("counts a zero-seat month that left a band out as partial too", () => {
     const s = series([
       ...flat(["2020-01", "2020-02"]),
@@ -163,6 +200,32 @@ describe("loadFactorSeries", () => {
     ]);
     expect(s.highest).toEqual({ month: "2020-01", lf: 0.9 });
     expect(s.lowest).toEqual({ month: "2020-02", lf: 0.1 });
+  });
+});
+
+describe("loadFactorSeries over the warehouse", () => {
+  it("counts every stateable month of 8V that holds a quarantined filing", async () => {
+    // A second grouping of the same filings: by month alone, with no aircraft type to hide in.
+    const asOf = await dataAsOf();
+    const filters: [string, string[]][] = [["op_airline_id", ["20333"]]];
+    const byMonth = await runPivot({
+      grain: "segment",
+      dimensions: ["year_month"],
+      measures: ["seats"],
+      timeFrom: EARLIEST_MONTH,
+      timeTo: asOf,
+      filters,
+      sort: null,
+      sortDesc: true,
+      limit: 1000,
+      grouping: "operating",
+    });
+    const expected = byMonth.rows.filter((r) => r.seats !== null && Number(r.quarantined_rows) > 0);
+    // DATASET-PINNED: 92 on the 2026-09 warehouse. A refresh that moves it re-measures it; the
+    // comparison below holds on any warehouse.
+    expect(expected).toHaveLength(92);
+    const rows = await fetchAircraftMix(filters, EARLIEST_MONTH, asOf);
+    expect(series(rows).counts.partial).toBe(expected.length);
   });
 });
 

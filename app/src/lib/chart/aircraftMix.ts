@@ -37,6 +37,10 @@ export interface MixRow {
   departures: number | null;
   /** Same NULL rule as `seats`. */
   passengers: number | null;
+  /** Filings behind this cell that the measures above leave out. A count, so 0 and never NULL,
+   * and not implied by the measures: a quarantined filing beside a clean one of the same band
+   * leaves them non-NULL and merely lower. Read by the load-factor chart. */
+  quarantinedRows: number;
 }
 
 /** WHAT THE STACK IS BROKEN DOWN BY, and everything a reader has to be told about that choice.
@@ -206,6 +210,7 @@ export async function fetchAircraftMix(
       seats: numOrNull(r.seats),
       departures: numOrNull(r.departures_performed),
       passengers: numOrNull(r.passengers),
+      quarantinedRows: Number(r.quarantined_rows),
     };
   });
 }

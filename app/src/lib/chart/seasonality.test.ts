@@ -3,7 +3,15 @@ import type { MixRow } from "@/lib/chart/aircraftMix";
 import { binOf, heatmapGrid, heatmapKeyNotes, heatmapLabel } from "@/lib/chart/seasonality";
 
 function row(month: string, code: string, seats: number | null): MixRow {
-  return { month, code, label: code, seats, departures: seats === null ? null : 1, passengers: seats };
+  return {
+    month,
+    code,
+    label: code,
+    seats,
+    departures: seats === null ? null : 1,
+    passengers: seats,
+    quarantinedRows: seats === null ? 1 : 0,
+  };
 }
 
 function cell(g: NonNullable<ReturnType<typeof heatmapGrid>>, month: string) {

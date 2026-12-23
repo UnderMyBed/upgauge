@@ -27,6 +27,7 @@ function rows(list: string[], lf: (month: string, i: number) => number | null): 
       seats: v === null ? null : 1000,
       departures: v === null ? null : 6,
       passengers: v === null ? null : Math.round(v * 1000),
+      quarantinedRows: v === null ? 1 : 0,
     };
   });
 }

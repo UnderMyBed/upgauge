@@ -12,6 +12,7 @@ const row = (year: string, code: string, seats: number): MixRow => ({
   seats,
   departures: 1,
   passengers: 1,
+  quarantinedRows: 0,
 });
 
 describe("findCrossover", () => {
@@ -119,8 +120,8 @@ describe("findCrossover", () => {
     // implementation returning the grouping key reports { from: "622", to: "699" }. `code`
     // is useless for display -- 612 is the 737-700, not the A321 (an M4a finding).
     const rows = [
-      { month: "2016-06", code: "622", label: "B757-2", seats: 100, departures: 1, passengers: 1 },
-      { month: "2017-06", code: "699", label: "A321nXLR", seats: 100, departures: 1, passengers: 1 },
+      { month: "2016-06", code: "622", label: "B757-2", seats: 100, departures: 1, passengers: 1, quarantinedRows: 0 },
+      { month: "2017-06", code: "699", label: "A321nXLR", seats: 100, departures: 1, passengers: 1, quarantinedRows: 0 },
     ];
     expect(findCrossover(rows)).toEqual({
       year: "2017",
@@ -174,7 +175,7 @@ describe("findCrossover", () => {
         ["2026", "699", "A321nXLR", 384870, "626", "B767-3/R", 249287],
       ] as const
     ).flatMap(([year, topCode, topLabel, topSeats, nextCode, nextLabel, nextSeats]) => [
-      { month: `${year}-06`, code: topCode, label: topLabel, seats: topSeats, departures: 1, passengers: 1 },
+      { month: `${year}-06`, code: topCode, label: topLabel, seats: topSeats, departures: 1, passengers: 1, quarantinedRows: 0 },
       {
         month: `${year}-06`,
         code: nextCode,
@@ -182,6 +183,7 @@ describe("findCrossover", () => {
         seats: nextSeats,
         departures: 1,
         passengers: 1,
+        quarantinedRows: 0,
       },
     ]);
     expect(findCrossover(jfkLax)).toBeNull();

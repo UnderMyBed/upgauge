@@ -412,10 +412,11 @@ trend.
 ## Charts
 
 **The aircraft-mix chart adds no SQL and no catalog entries.** It composes the existing
-segment-grain pivot (`year_month` × `aircraft_type`, seats + departures) through the composite
-`route` filter. That is why chart work leaves `make goldens` byte-identical, and it is a
+segment-grain pivot (`year_month` × `aircraft_type`; seats, departures and passengers) through the
+composite `route` filter. That is why chart work leaves `make goldens` byte-identical, and it is a
 property to preserve: a chart that needs its own query has escaped the pivot contract that
-`/explore` and every entity page share.
+`/explore` and every entity page share. The stack reads seats and departures; the load-factor chart
+divides passengers by seats.
 
 The aircraft-mix and load-factor charts are Observable Plot; the seats-by-month heatmap is
 hand-built server SVG.
@@ -458,9 +459,8 @@ is therefore server-rendered three times from one prepared result (`prepareMixPl
   invalid, and a `url(#id)` could resolve into a hidden render.
 - **Geometry may differ per fit; data may not.** The narrow Plot charts tick every 3 years
   rather than every year, and the narrow mix chart wraps the crossover annotation into a taller
-  top margin; the
-  narrow heatmap's cells go square. Band membership, shade, gaps and every count are identical
-  across the three.
+  top margin; the narrow heatmap's cells go square. Band membership, shade, gaps and every count
+  are identical across the three.
 - **The OG card draws one render**, the wide one — `buildMixPlotConfig`'s default layout.
 
 ### Aircraft-type mix — build this before the load-factor chart
@@ -665,7 +665,7 @@ dot, because a one-point line is invisible.
 
 | month | monthly line | rolling line | the key says |
 |---|---|---|---|
-| some filings quarantined | drawn, from the rest | counts | *N months leave out a quarantined filing.* |
+| some filings quarantined, whether or not a clean filing of the same band sits beside them | drawn, from the rest | counts | *N months leave out a quarantined filing.* |
 | every filing quarantined | breaks | breaks | *N months filed but wholly quarantined, drawn as gaps.* |
 | filed with zero seats | breaks: there is no ratio, and 0% would be a measurement | counts, adding nothing to either sum | *N months filed no seats, so there is no load factor.* |
 | not filed | breaks | breaks | *N months with no filings, drawn as gaps.* |

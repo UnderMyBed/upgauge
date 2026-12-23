@@ -1950,6 +1950,11 @@ check_dataset check_not "carrier VX: and does not blame quarantine" "$BODY" 'is 
 # Wright Air Service filed 123 quarantined rows in this window AND stateable traffic on 4 aircraft
 # types. Its figures are honest and its foot must claim the ordinary exclusion.
 BODY=$(curl -s --max-time 30 "${BASE}/carrier/8V")
+# Counted from filings: in 86 of the 92 every quarantined filing sits beside a clean one of the same
+# aircraft type, so no type's figure is missing and a count of missing figures says 6. `>` and `<`
+# keep this to the key; the aria-label and the flight payload carry the sentence without them.
+check_dataset check "carrier 8V: the load-factor key counts every month that leaves out a quarantined filing" \
+  "$BODY" '>92 months leave out a quarantined filing.<'
 check_dataset check "carrier 8V: quarantined rows beside real traffic keep the ordinary clause" \
   "$BODY" '123 quarantined rows excluded from these totals'
 check_dataset check_not "carrier 8V: ...and are not reported as a wholly-quarantined page" "$BODY" \

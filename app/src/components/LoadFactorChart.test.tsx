@@ -18,6 +18,7 @@ function rows(list: string[], passengers: (month: string) => number = () => 800)
     seats: 1000,
     departures: 6,
     passengers: passengers(month),
+    quarantinedRows: 0,
   }));
 }
 
@@ -43,7 +44,7 @@ describe("LoadFactorChart", () => {
   it("names the filed span, not the months that have a load factor", () => {
     const c = chart([
       ...rows(["2020-03", "2020-04"]),
-      { ...rows(["2020-06"])[0], seats: null, departures: null, passengers: null },
+      { ...rows(["2020-06"])[0], seats: null, departures: null, passengers: null, quarantinedRows: 1 },
     ]);
     expect(c.querySelector(".csub")!.textContent).toContain(" · 2020-03 → 2020-06 · ");
   });
