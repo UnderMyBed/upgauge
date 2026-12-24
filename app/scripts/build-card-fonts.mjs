@@ -17,13 +17,14 @@
  * SOURCE FONTS: IBM Plex (https://github.com/IBM/plex), SIL Open Font License 1.1. The
  * licence travels with the sources at `app/src/lib/og/fonts/OFL.txt` (OFL clause 2). The
  * committed `.ttf` files are SUBSETTED (pyftsubset, Latin + digits + '-·—',
- * i.e. U+0020-007E, U+00B7 middle dot, U+2013 en dash, U+2014 em dash) from IBM/plex's
+ * i.e. U+0020-007E, U+00B7 middle dot, U+2013 en dash, U+2014 em dash; the mono face also
+ * carries U+2191 up arrow, which Plot puts in front of the chart's y-axis name) from IBM/plex's
  * `packages/plex-sans/fonts/complete/ttf/IBMPlexSans-SemiBold.ttf` and
  * `packages/plex-mono/fonts/complete/ttf/IBMPlexMono-Regular.ttf` -- the raw faces are
  * ~376KB combined, over Satori's ~350KB-of-budget guidance once JSX/CSS are added; the
  * subset pair is ~75KB combined. Re-subset with:
  *   pyftsubset <source>.ttf --output-file=<dest>.ttf \
- *     --unicodes="U+0020-007E,U+00B7,U+2013,U+2014" --layout-features='*' \
+ *     --unicodes="U+0020-007E,U+00B7,U+2013,U+2014[,U+2191 for mono]" --layout-features='*' \
  *     --glyph-names --recalc-bounds --recalc-timestamp
  *
  * DETERMINISM (mirrors this project's Parquet-writer and basemap discipline): output is a

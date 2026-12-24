@@ -18,13 +18,14 @@ vi.mock("@/lib/og/card", async (importOriginal) => {
   return { ...actual, renderEntityCard: renderSpy };
 });
 import Image, { alt, contentType, dynamic, size } from "@/app/route/[pair]/opengraph-image";
+import { dataAsOf } from "@/lib/db";
+import { readCard, yearsIn } from "@/lib/og/readCard.fixture";
 
 /** Drives the real route against the real `upgauge.duckdb` -- no mock. A mocked
  * `resolveRoutePair` would return whatever shape the test asked for and would pass against the
  * exact bug these tests exist to catch (this codebase has no mocks: lib/resolve.ts's header).
  *
- * The assertions are about RESOLUTION, not pixels: rasterizing in a unit test is slow and
- * proves nothing `make app-smoke` against a served build does not prove better. `ImageResponse`
+ * All but one of the assertions are about RESOLUTION, not pixels. `ImageResponse`
  * extends `Response` and builds its body as a lazy `ReadableStream`
  * (node_modules/next/dist/server/og/image-response.js), so reading `.status` and the
  * content-type header settles the contract without rasterizing.
@@ -91,6 +92,14 @@ describe("/route/<pair> opengraph-image", () => {
     const res = await Image({ params: Promise.resolve({ pair: "JFK-LAX" }) });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("image/png");
+  });
+
+  // Read off the pixels of what this route really returns. Every label was in the SVG on the day
+  // no card drew one, so nothing short of the image settles it.
+  it("draws its chart's year labels into the image", async () => {
+    const card = await readCard(await Image({ params: Promise.resolve({ pair: "JFK-LAX" }) }));
+    const asOf = await dataAsOf();
+    expect(await card.years("2015-01", asOf)).toEqual(yearsIn("2015-01", asOf));
   });
 });
 

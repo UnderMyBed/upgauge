@@ -5,7 +5,7 @@ import { loadCardFonts } from "./fonts";
 
 describe("loadCardFonts", () => {
   // THE BUG THIS CATCHES: a font file missing, renamed, or saved as an HTML 404 page. Satori
-  // given a bad buffer fails at RENDER time, in production, on a path no unit test walks.
+  // given a bad buffer fails at RENDER time, far from the file that caused it.
   it("returns both faces with real TrueType data", () => {
     const fonts = loadCardFonts();
     expect(fonts.map((f) => f.name).sort()).toEqual(["IBM Plex Mono", "IBM Plex Sans"]);

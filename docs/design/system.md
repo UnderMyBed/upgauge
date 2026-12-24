@@ -1539,6 +1539,18 @@ black — a card that renders successfully in the wrong colours — so the resol
 unknown token** rather than passing it through, and a test parses `globals.css`'s `:root` block
 and asserts the literals still agree with it.
 
+**The chart's labels are outlines on the card, not text** (`lib/og/rasterizableSvg.ts`). `next/og`
+builds its rasterizer with no fonts and offers no way to pass any: Satori outlines the card's own
+type before the rasterizer sees it, but the chart is an embedded image Satori never opens, so a
+`<text>` inside it is dropped with no error. Every label — years, seat ticks, `↑ Seats`, the COVID
+label, the crossover note — is drawn as glyph outlines from the card's own mono face, at the
+position, size, fill and halo the page gives it. That face is Regular only, so the crossover note's
+500 weight is not carried. The same rasterizer honours `stroke-opacity` and `fill-opacity` on an
+element but ignores them when inherited from a group, which is where Plot sets its 10% gridlines, so
+those move onto the marks; and `currentColor` is given `--ink`, which the page inherits from `body`.
+**A test of any of this reads the PNG** (`cardRaster.test.ts`, and one test per card route): the SVG
+string held every label while the image drew none.
+
 **Numerics stay mono and tabular-figure.** The rule does not lapse at social-preview size: a card
 is a data view, not a marketing asset. Both faces are subset and **baked into a generated
 module** rather than read from disk — the runtime image copies `app/.next` and not `app/src`, so

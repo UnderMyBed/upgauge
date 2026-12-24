@@ -403,9 +403,9 @@ check_carriers_resolved() { # check_carriers_resolved <page-label> <body>
 # a card's headers -- proven by mutant (an OG route returning a 200 with an HTML body keeps this
 # section's header checks green and turns every check_png red; task-9-report.md).
 #
-# The four opengraph-image.test.tsx suites cannot cover this at all: they read `.status` and the
-# content-type off the returned Response without draining it, so no PNG byte exists anywhere in
-# the app suite. This gate is the only thing in the repo that runs the rasterizer.
+# What the chart SAYS is asserted in the app suite, which reads its labels off the rasterized
+# pixels (lib/og/cardRaster.test.ts, and one test in each opengraph-image.test.tsx). This gate is
+# the only one that runs the rasterizer in a production BUILD.
 #
 # CARD_MIN_BYTES is a FLOOR, not a fixture. The four cards measured 85,274-93,592 bytes on the
 # served build at 7dc9fc6; a blank 1200x630 fill compresses to a couple of KB. What the floor

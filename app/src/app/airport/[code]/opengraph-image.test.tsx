@@ -21,6 +21,8 @@ vi.mock("@/lib/og/card", async (importOriginal) => {
   return { ...actual, renderEntityCard: renderSpy };
 });
 import Image, { alt, contentType, dynamic, size } from "@/app/airport/[code]/opengraph-image";
+import { dataAsOf } from "@/lib/db";
+import { readCard, yearsIn } from "@/lib/og/readCard.fixture";
 
 /** Real route, real `upgauge.duckdb`, no mock -- see route/[pair]/opengraph-image.test.tsx's
  * header for why the resolution contract is what these assert and why a mocked resolver would
@@ -77,6 +79,14 @@ describe("/airport/<code> opengraph-image", () => {
     const res = await Image({ params: Promise.resolve({ code: "SEA" }) });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("image/png");
+  });
+
+  // Read off the pixels of what this route really returns. Every label was in the SVG on the day
+  // no card drew one, so nothing short of the image settles it.
+  it("draws its chart's year labels into the image", async () => {
+    const card = await readCard(await Image({ params: Promise.resolve({ code: "SEA" }) }));
+    const asOf = await dataAsOf();
+    expect(await card.years("2015-01", asOf)).toEqual(yearsIn("2015-01", asOf));
   });
 });
 

@@ -2629,9 +2629,10 @@ because it runs at request time.
 
 **The two can sit a major version apart — `jsdom@^31` against `@types/jsdom@^30` — because
 DefinitelyTyped publishes after jsdom does.** Exposure is minimal and deliberately kept that way:
-`svg.ts` uses exactly `JSDOM` and `.window.document`, and nothing else in the app imports jsdom
-at all. **A jsdom major is checked by comparing served `<svg>` bytes between the two builds**, since
-the serializer is on the production render path: 30.1.1 and 31.2.0 emit identical markup across
+`svg.ts` uses exactly `JSDOM` and `.window.document`, `og/rasterizableSvg.ts` uses
+`JSDOM.fragment`, and nothing else in the app imports jsdom at all. **A jsdom major is checked by
+comparing served `<svg>` bytes between the two builds**, since the serializer is on the production
+render path: 30.1.1 and 31.2.0 emit identical markup across
 the entity pages, `/watch` and `/explore`.
 
 **`var()` colour tokens survive into the served SVG**, so `globals.css` stays the single
