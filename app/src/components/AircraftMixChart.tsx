@@ -101,7 +101,7 @@ export function AircraftMixChart({
         {gaps > 0 ? <span className="gnum">{gapNote(gaps)}</span> : null}
         {/* THE OTHER TWO CAUSES, each in its own sentence (#121). A month that was filed and
             wholly quarantined is a hole for a different reason than an unfiled one, and a month
-            drawn from only its stateable bands is not a hole at all -- it is a stack that
+            drawn without a quarantined filing is not a hole at all -- it is a stack that
             understates itself. One merged "N months not drawn" would be true of none of the
             three. The visible key carries them because it is the only channel a sighted reader
             has: the aria-label below repeats them for everyone else. */}

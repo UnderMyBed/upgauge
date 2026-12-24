@@ -574,8 +574,8 @@ rather than a second empty frame.
 
 | cell | when | drawn |
 |---|---|---|
-| value | every band that month is stateable | filled with its bin's token |
-| understated | at least one stateable band **and** at least one wholly-quarantined band | filled at the stateable sum, plus an `--ink-3` corner tick — the true total is higher by an amount that cannot be stated |
+| value | filed, and no filing quarantined | filled with its bin's token |
+| understated | at least one stateable band **and** at least one quarantined filing, whether or not a clean filing of the same band sits beside it | filled at the stateable sum, plus an `--ink-3` corner tick — the true total is higher by an amount that cannot be stated |
 | unknown | filed, and every band wholly quarantined | no fill, hairline border, a centred `--ink-3` dot |
 | unfiled | no filing, inside the span | no fill, hairline border |
 | outside | before the span or after it | nothing |
@@ -773,17 +773,27 @@ below — it binds every time-series mark, not only lines.
   pairs with at least two filed months: **359** such months, and they carry zero stateable seats, so breaking
   them erases nothing.
 
-  **A third state is not a hole at all.** Where *some* of a month's bands can be stated and
-  others cannot, the month is **still drawn**, from what can be stated, and disclosed as
-  understated: *"N months understated — a quarantined filing is drawn at zero height there, so
-  its band flattens and the stack is lower than the real total by an amount that cannot be
-  stated."* The sentence names the **mark**, not just a total: the cell is painted at zero, and
-  258 of the 438 such cells belong to a top-five *member* band, so a named band visibly drops to
-  the floor for one month and nothing else on the chart says why. Dropping the month instead
-  was measured and rejected: **423** such months hold **11,698,531** stateable seats, the worst
-  (`LAS–LAX` 2024-11) **297,295** across 12 cells with one unknowable. Erasing a filing is the
-  same dishonesty as inventing one, and the shortfall is not bounded near zero — 28 of the 632
-  rows behind these cells are `load_factor_gt_1` carrying 19,927 filed seats, not `zero_seats`.
+  **A third state is not a hole at all.** Where a month leaves out a quarantined filing but at
+  least one band can be stated, the month is **still drawn**, from what can be stated, and
+  disclosed as understated: *"N months understated — a quarantined filing is left out there, so
+  the stack is lower than the real total by an amount that cannot be stated. A band with no other
+  filing that month is drawn at zero height."*
+
+  **N counts filings left out, never empty cells.** The pivot drops quarantined rows inside each
+  (month, band) cell, so a quarantined filing beside a clean one of the same band leaves the cell
+  lower, not NULL: on `/carrier/8V`, 86 of the 92 understated months have no NULL cell at all.
+  The fleet chart, the heatmap, the load-factor chart and the social card therefore all count
+  from `MixRow.quarantinedRows` and state **the same number** for one subject. The wording has to
+  hold for both kinds of month, so only the second sentence speaks of a flat band.
+
+  That second sentence names the **mark**, not just a total: a wholly-quarantined cell is painted
+  at zero, and 258 of the 438 such cells belong to a top-five *member* band, so a named band
+  visibly drops to the floor for one month and nothing else on the chart says why. Dropping the
+  month instead was measured and rejected: **702** such months hold **14,704,916** stateable
+  seats, the largest (`LAS–LAX` 2019-03) **321,837** across 12 cells with one filing left out.
+  Erasing a filing is the same dishonesty as inventing one, and the shortfall is not bounded near
+  zero — 151 of the 930 filings left out are `load_factor_gt_1` carrying 112,550 filed seats, not
+  `zero_seats`.
   A stacked area's y is cumulative, so there is no honest way to omit one component at one x and
   keep the rest aligned; the choice is draw-and-disclose or erase, and this project surfaces dirt
   rather than hiding it.

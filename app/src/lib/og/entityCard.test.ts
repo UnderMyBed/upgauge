@@ -204,6 +204,16 @@ describe("cardChart's absence note", () => {
     expect(c.unknowable).toBe(0);
   });
 
+  // MUTANT: count only months holding a NULL cell -> 0 -> red.
+  it("counts a month whose quarantined filing shares a band with a clean one", () => {
+    const c = cardChart(
+      [month("2025-06"), { ...month("2025-07"), quarantinedRows: 1 }, month("2025-08")],
+      "8V",
+    );
+    expect(c.understated).toBe(1);
+    expect(c.unknowable).toBe(0);
+  });
+
   // A chart with nothing to disclose must carry zeroes, or the two tests above pass against a
   // function that returns a constant.
   it("carries zeroes when there is nothing to disclose", () => {

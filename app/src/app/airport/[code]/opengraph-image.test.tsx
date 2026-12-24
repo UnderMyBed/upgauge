@@ -182,13 +182,13 @@ describe("the card's absence counts and note reach renderEntityCard", () => {
     };
   }
 
-  // RLU carries BOTH: 3 wholly-quarantined months and 1 understated one over the full window.
+  // RLU carries BOTH: 3 wholly-quarantined months and 7 understated ones over the full window.
   // 110 airports carry at least one, so this channel is live on real cards, not hypothetical.
   // MUTANT: `unknowable: 0` at the render call -> red. MUTANT: `understated: 0` -> red.
   it("carries both absence counts for an airport that has both", async () => {
     const input = await cardInput("RLU");
     expect(input.unknowable).toBe(3);
-    expect(input.understated).toBe(1);
+    expect(input.understated).toBe(7);
   });
 
   // A second airport, so neither count can pass by borrowing the other's value.
