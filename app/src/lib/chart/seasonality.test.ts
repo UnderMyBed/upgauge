@@ -63,6 +63,23 @@ describe("heatmapGrid", () => {
     expect(c.bin).toBe(1);
   });
 
+  // Mutant: count a month only when a whole band is NULL. No band here is NULL: the quarantined
+  // filing sits beside a clean one of the same band.
+  it("classifies a month whose quarantined filing shares a band with a clean one as understated", () => {
+    const g = heatmapGrid([
+      row("2016-01", "A", 100),
+      { ...row("2016-02", "A", 100), quarantinedRows: 1 },
+      row("2016-03", "A", 300),
+    ])!;
+    expect(cell(g, "2016-02")).toEqual({
+      month: "2016-02",
+      kind: "understated",
+      seats: 100,
+      bin: 1,
+    });
+    expect(g.counts).toEqual({ unfiled: 0, unknown: 0, understated: 1 });
+  });
+
   // Mutant: treat a mid-span absent month as outside.
   it("marks a mid-span absent month unfiled", () => {
     const g = heatmapGrid([

@@ -492,7 +492,7 @@ describe("toBands over the real B737-8 carrier mix", () => {
  *     unfiled month does. 359 such months over the pairs this chart draws; they carry zero
  *     stateable seats, so breaking them erases nothing.
  *   - a month with SOME stateable cells is still drawn, because dropping it would erase what
- *     CAN be stated: 423 such months hold 11,698,531 stateable seats, the worst 297,295 in one
+ *     CAN be stated: 702 such months hold 14,704,916 stateable seats, the largest 321,837 in one
  *     month. It is disclosed as understated instead.
  *
  * ASSERT THE GEOMETRY, NEVER THE FILLS. Every assertion below is on a run BOUNDARY -- the run id
@@ -579,6 +579,18 @@ describe("a month with some stateable cells stays drawn and says it is understat
   it("discloses the month as understated", () => {
     const { axis } = toBands(rows);
     expect(axis.understated).toEqual(["2020-06"]);
+  });
+
+  // The other half of the count: the quarantined filing shares its band with a clean one, so no
+  // cell is NULL. 2020-05 is that shape, 2020-06 the NULL-cell shape, 2020-07 clean.
+  // MUTANT: count a month only when a whole cell is NULL -> 2020-05 drops out -> red.
+  it("discloses a quarantined filing hidden behind a clean one of the same band", () => {
+    const { axis } = toBands(
+      rows.map((r) => (r.month === "2020-05" ? { ...r, quarantinedRows: 2 } : r)),
+    );
+    expect(axis.understated).toEqual(["2020-05", "2020-06"]);
+    expect(axis.unknowable).toEqual([]);
+    expect(axis.run.get("2020-05")).toBe(axis.run.get("2020-06"));
   });
 
   // The stateable bands are still summed correctly, and the unknowable one contributes nothing

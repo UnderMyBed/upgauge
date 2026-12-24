@@ -196,8 +196,8 @@ describe("the card's absence counts and note reach renderEntityCard", () => {
     };
   }
 
-  // EM understates 25 months and has no wholly-quarantined one; YR is the reverse with 2.
-  // Two carriers rather than one, so neither count can pass by borrowing the other's value.
+  // EM understates 25 months and has no wholly-quarantined one; YR understates 12 and has 2.
+  // The four figures differ, so neither count can pass by borrowing the other's value.
   // MUTANT: `understated: 0` at the render call -> red here and not on YR.
   it("carries the understated count", async () => {
     const input = await cardInput("EM");
@@ -209,7 +209,7 @@ describe("the card's absence counts and note reach renderEntityCard", () => {
   it("carries the wholly-quarantined count", async () => {
     const input = await cardInput("YR");
     expect(input.unknowable).toBe(2);
-    expect(input.understated).toBe(0);
+    expect(input.understated).toBe(12);
   });
 
   // THE NOTE, and this catches the mutant a hard-coded literal makes: replacing

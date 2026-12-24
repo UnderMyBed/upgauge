@@ -110,15 +110,19 @@ export function unknowableNote(months: number): string {
 
 /** THE THIRD SENTENCE, for months that ARE drawn but understate themselves. Unlike the two
  * above this is not a hole: at least one band is stateable, so the month is drawn from what can
- * be stated. The shortfall is real and unbounded -- 28 of the 632 rows behind these cells are
- * `load_factor_gt_1` carrying 19,927 filed seats, not the `zero_seats` the rest are -- so
+ * be stated. The shortfall is real and unbounded -- 151 of the 930 filings left out are
+ * `load_factor_gt_1` carrying 112,550 filed seats, not the `zero_seats` most are -- so
  * leaving it unsaid would let a reader take the stack height as the month's total.
  *
- * Erasing the month instead was measured and rejected: 423 such months hold 11,698,531 stateable
- * seats, the worst (LAS-LAX 2024-11) 297,295 across 12 cells with ONE unknowable. Showing the
+ * Erasing the month instead was measured and rejected: 702 such months hold 14,704,916 stateable
+ * seats, the largest (LAS-LAX 2019-03) 321,837 across 12 cells with ONE filing left out. Showing the
  * dirt is a trust feature; erasing a filing is the same dishonesty as inventing one.
  *
- * IT SAYS "DRAWN AT ZERO HEIGHT" BECAUSE THAT IS WHAT HAPPENS. 438 of the 806 null cells sit
+ * TWO KINDS OF MONTH, SO TWO SENTENCES. Where a clean filing of the same band sits beside the
+ * quarantined one, the band is lower but does not flatten; only a band that lost every filing
+ * does. The first sentence is true of both kinds, and the second names the band it applies to.
+ *
+ * IT SAYS "DRAWN AT ZERO HEIGHT" BECAUSE THAT IS WHAT HAPPENS TO THAT BAND. 438 of the 806 null cells sit
  * inside a month the chart can still draw, and 258 of those belong to a top-five MEMBER band
  * across 87 route pairs -- a NAMED band visibly dropping to the floor for one month. A reader
  * watching the ATR-72 flatten on HNL-OGG 2020-07 can only recover that from this sentence, so it
@@ -145,9 +149,9 @@ export function unknowableNote(months: number): string {
  * real trade in front of them. */
 export function understatedNote(months: number): string {
   return (
-    `${plural(months, "month")} understated — a quarantined filing is drawn at zero height ` +
-    `there, so its band flattens and the stack is lower than the real total by an amount that ` +
-    `cannot be stated.`
+    `${plural(months, "month")} understated — a quarantined filing is left out there, so the ` +
+    `stack is lower than the real total by an amount that cannot be stated. A band with no ` +
+    `other filing that month is drawn at zero height.`
   );
 }
 

@@ -692,11 +692,14 @@ carriers, **63** cells / 11 aircraft types.
 **A stacked area's y is cumulative, so the two shapes of that defect take different treatments,
 and the split is measured rather than assumed.** A month with **no** stateable cell has no height
 anywhere and breaks the runs exactly as an unfiled month does — **359** such months, carrying zero
-stateable seats, so breaking them erases nothing. A month with **some** stateable cells is still
-drawn, because dropping it would erase what can be stated: **423** such months hold **11,698,531**
-stateable seats, the worst (`LAS–LAX` 2024-11) **297,295** across 12 cells with one unknowable. It
-is disclosed as *understated* instead. The shortfall is not bounded near zero — 28 of the 632 rows
-behind those cells are `load_factor_gt_1` carrying 19,927 filed seats, not `zero_seats`.
+stateable seats, so breaking them erases nothing. A month with **some** stateable cells and a
+quarantined filing is still drawn, because dropping it would erase what can be stated: **702** such
+months hold **14,704,916** stateable seats, the largest (`LAS–LAX` 2019-03) **321,837** across 12
+cells with one filing left out. It is disclosed as *understated* instead. The shortfall is not
+bounded near zero — 151 of the 930 filings left out are `load_factor_gt_1` carrying 112,550 filed
+seats, not `zero_seats`. **A NULL cell is not the test for such a month**: a quarantined filing
+beside a clean one of the same band leaves the cell non-NULL, which is the case in 279 of the 702,
+so the count reads the pivot's `quarantined_rows`.
 `docs/design/system.md` § Charts carries the exact wording each cause gets; the rule is that the
 gap count never absorbs the quarantine count, because "N months with no filings" is false of a
 month that was filed.
