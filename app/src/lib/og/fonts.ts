@@ -15,8 +15,7 @@ type CardFonts = NonNullable<NonNullable<ConstructorParameters<typeof ImageRespo
  * The narrowing belongs HERE, where the literals are authored, and not at the `ImageResponse`
  * call site: a `weight: number` widened at the source and re-asserted downstream type-checks a
  * typo'd `550` exactly as happily as `600`, because the union is a subtype of `number` and an
- * assertion to a subtype is always permitted. Only Satori's runtime would have objected, on a
- * card route no unit test rasterizes. */
+ * assertion to a subtype is always permitted. Only Satori's runtime would object. */
 type FontWeight = NonNullable<CardFonts[number]["weight"]>;
 
 /** Satori accepts ttf/otf/woff ONLY. layout.tsx loads IBM Plex through next/font/google,

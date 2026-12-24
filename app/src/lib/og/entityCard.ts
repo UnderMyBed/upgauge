@@ -1,6 +1,7 @@
 import { BY_AIRCRAFT_TYPE, type MixDimension, type MixRow } from "@/lib/chart/aircraftMix";
 import { buildMixPlotConfig, mixAbsenceNote, prepareMixPlot } from "@/lib/chart/mixPlotConfig";
 import { renderPlotToSvg } from "@/lib/chart/svg";
+import { rasterizableSvg } from "@/lib/og/rasterizableSvg";
 import { resolveSvgTokens } from "@/lib/og/resolveSvgTokens";
 import { formatCount, formatGauge, formatLoadFactor, formatSeats } from "@/lib/format";
 import type { EntityTotals } from "@/lib/entityFacts";
@@ -53,9 +54,11 @@ export interface CardChart {
  * (band membership by seats, band shade by gauge) therefore cannot differ between a card and
  * the page it previews.
  *
- * The one card-only step is `resolveSvgTokens`: the chart emits colour as `var(--g3)` and its
- * font as `var(--font-mono)`, which a browser resolves against `globals.css` and a rasterizer
- * cannot. It THROWS on a token with no literal rather than letting resvg fall back to black. */
+ * Two card-only steps stand in for what a browser does and the rasterizer does not.
+ * `resolveSvgTokens`: the chart emits colour as `var(--g3)`, which a browser resolves against
+ * `globals.css`. It THROWS on a token with no literal rather than letting resvg fall back to
+ * black. `rasterizableSvg`: the rasterizer has no fonts and does not inherit opacity, so labels
+ * become outlines and opacities move onto the marks. */
 export function cardChart(
   rows: MixRow[],
   title: string,
@@ -75,7 +78,9 @@ export function cardChart(
     };
   }
   return {
-    svg: asStandaloneSvg(resolveSvgTokens(renderPlotToSvg(buildMixPlotConfig(plot.args)))),
+    svg: asStandaloneSvg(
+      rasterizableSvg(resolveSvgTokens(renderPlotToSvg(buildMixPlotConfig(plot.args)))),
+    ),
     note: null,
     gaps: plot.gaps,
     unknowable: plot.unknowable,

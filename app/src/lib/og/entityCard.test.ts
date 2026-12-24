@@ -82,8 +82,8 @@ describe("cardChart", () => {
   // declaration -- measured, no `xmlns` anywhere in 28,873 bytes of a real chart. Inside the
   // page's HTML that is correct; inside a `data:image/svg+xml` URI the bytes ARE the document
   // and resvg parses them as XML. Drop the injection and the card still returns 200 with an
-  // image/png content-type, because ImageResponse rasterizes lazily -- so no route test can
-  // see this, and this one has to.
+  // image/png content-type, because ImageResponse rasterizes lazily -- so a route test that
+  // only reads headers cannot see it.
   it("returns a standalone SVG document, namespace declared", () => {
     const { svg } = cardChart(rows(["2015-01", "2015-03", "2015-04"]), "JFK–LAX");
     expect(svg?.startsWith('<svg xmlns="http://www.w3.org/2000/svg" ')).toBe(true);
