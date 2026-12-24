@@ -232,13 +232,13 @@ describe("the card's absence counts and note reach renderEntityCard", () => {
     };
   }
 
-  // The ATR-72 carries both: 13 wholly-quarantined months and 12 understated ones, stacked BY
+  // The ATR-72 carries both: 13 wholly-quarantined months and 13 understated ones, stacked BY
   // CARRIER on this page. 11 aircraft types carry at least one.
   // MUTANT: `unknowable: 0` at the render call -> red. MUTANT: `understated: 0` -> red.
   it("carries both absence counts for a type that has both", async () => {
     const input = await cardInput("ATR-72");
     expect(input.unknowable).toBe(13);
-    expect(input.understated).toBe(12);
+    expect(input.understated).toBe(13);
   });
 
   // A type whose every filed month is itself wholly quarantined has no chart AND must carry the

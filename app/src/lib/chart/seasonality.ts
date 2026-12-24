@@ -1,10 +1,10 @@
-import type { MixRow } from "@/lib/chart/aircraftMix";
+import { quarantinedMonths, type MixRow } from "@/lib/chart/aircraftMix";
 import { mixChartDraws, plural } from "@/lib/chart/mixPlotConfig";
 import { formatSeats } from "@/lib/format";
 
 /** docs/design/system.md § Seasonality heatmap. A month's seats are the sum of its STATEABLE
  * bands -- exactly what the aircraft-mix chart above stacks, so the two cannot disagree. A NULL
- * band is a wholly quarantined filing (#121), never 0. */
+ * band is wholly quarantined (#121), never 0. */
 export type CellKind = "value" | "understated" | "unknown" | "unfiled" | "outside";
 export interface HeatCell {
   month: string;
@@ -32,16 +32,16 @@ const pad = (n: number) => String(n).padStart(2, "0");
 
 export function heatmapGrid(rows: readonly MixRow[]): HeatGrid | null {
   if (!mixChartDraws([...rows])) return null;
-  const byMonth = new Map<string, { sum: number; stateable: number; nulls: number }>();
+  const byMonth = new Map<string, { sum: number; stateable: number }>();
   for (const r of rows) {
-    const m = byMonth.get(r.month) ?? { sum: 0, stateable: 0, nulls: 0 };
-    if (r.seats === null) m.nulls += 1;
-    else {
+    const m = byMonth.get(r.month) ?? { sum: 0, stateable: 0 };
+    if (r.seats !== null) {
       m.sum += r.seats;
       m.stateable += 1;
     }
     byMonth.set(r.month, m);
   }
+  const quarantined = quarantinedMonths(rows);
   const filed = [...byMonth.keys()].sort();
   const first = filed[0];
   const last = filed[filed.length - 1];
@@ -62,7 +62,7 @@ export function heatmapGrid(rows: readonly MixRow[]): HeatGrid | null {
         counts.unknown += 1;
         cell = { month, kind: "unknown", seats: null, bin: null };
       } else {
-        const kind = m.nulls > 0 ? "understated" : "value";
+        const kind = quarantined.has(month) ? "understated" : "value";
         if (kind === "understated") counts.understated += 1;
         stated.push({ month, seats: m.sum });
         cell = { month, kind, seats: m.sum, bin: null };

@@ -1951,8 +1951,15 @@ check_dataset check_not "carrier VX: and does not blame quarantine" "$BODY" 'is 
 # types. Its figures are honest and its foot must claim the ordinary exclusion.
 BODY=$(curl -s --max-time 30 "${BASE}/carrier/8V")
 # Counted from filings: in 86 of the 92 every quarantined filing sits beside a clean one of the same
-# aircraft type, so no type's figure is missing and a count of missing figures says 6. `>` and `<`
-# keep this to the key; the aria-label and the flight payload carry the sentence without them.
+# aircraft type, so no type's figure is missing and a count of missing figures says 6. All three
+# charts state the count, each in its own sentence. `>` and `<` keep each needle to its key; the
+# aria-labels and the flight payload carry the sentences without them.
+check_dataset check "carrier 8V: the fleet key counts every month that leaves out a quarantined filing" \
+  "$BODY" '>92 months understated — a quarantined filing is left out there, so the stack is lower than the real total by an amount that cannot be stated. A band with no other filing that month is drawn at zero height.<'
+check_dataset check "carrier 8V: ...the heatmap key states the same count" \
+  "$BODY" '>92 months understated — a quarantined filing is left out of that month'
+check_dataset check_re "carrier 8V: ...and so does the heatmap's aria-label" \
+  "$(printf '%s' "$BODY" | grep -o 'aria-label="Seats by month[^"]*"')" ' 92 months understated\.'
 check_dataset check "carrier 8V: the load-factor key counts every month that leaves out a quarantined filing" \
   "$BODY" '>92 months leave out a quarantined filing.<'
 check_dataset check "carrier 8V: quarantined rows beside real traffic keep the ordinary clause" \
@@ -1982,7 +1989,7 @@ check     "route JFK-LAX: and its foot claims the ordinary exclusion" "$BODY" \
 # TWO SHAPES, TWO SENTENCES, and the two fixtures below are chosen so each carries exactly ONE of
 # them and therefore disproves the other two needles:
 #   DFW-SJU  1 wholly-quarantined month (2020-05, a single B787-9 cell), 0 gaps, 0 understated
-#   HNL-OGG  11 understated months (the ATR-72 quarantined beside real traffic), 0 of the others
+#   HNL-OGG  11 understated months (the ATR-72 wholly quarantined beside other types), 0 of the others
 # A single fixture carrying both counts could not tell a merged sentence from two separate ones,
 # which is the whole property under test.
 #
@@ -2020,7 +2027,7 @@ check_dataset check "route HNL-OGG: discloses the months its stack understates" 
 # such cells belong to a top-five MEMBER band, across 83 pairs. A reader watching the ATR-72 band
 # flatten on 2020-07 can only recover that from this sentence, so it has to describe the mark.
 check_dataset check "route HNL-OGG: ...and says what the mark actually is" "$BODY" \
-  'a quarantined filing is drawn at zero height there, so its band flattens'
+  'A band with no other filing that month is drawn at zero height.'
 check_dataset check "route HNL-OGG: ...and that the stack understates the month" "$BODY" \
   'the stack is lower than the real total by an amount that cannot be stated'
 check_dataset check_not "route HNL-OGG: an understated month is not a gap" "$BODY" \

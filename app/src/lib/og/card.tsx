@@ -31,7 +31,7 @@ export interface CardInput {
   /** Filed-but-wholly-quarantined months inside the window -- a hole for a DIFFERENT reason
    * than `gaps`, so it gets its own words rather than being added to that count (#121). */
   unknowable: number;
-  /** Drawn months a quarantined filing understates. Not a hole; the stack is lower than the
+  /** Drawn months that leave out a quarantined filing. Not a hole; the stack is lower than the
    * month's real total by an amount that cannot be stated. */
   understated: number;
   asOf: string; // "2026-05"

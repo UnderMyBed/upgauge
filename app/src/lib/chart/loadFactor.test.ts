@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fetchAircraftMix, type MixRow } from "@/lib/chart/aircraftMix";
+import { fetchAircraftMix, toBands, type MixRow } from "@/lib/chart/aircraftMix";
 import { dataAsOf, runPivot } from "@/lib/db";
 import { EARLIEST_MONTH } from "@/lib/entityFacts";
 import {
@@ -9,6 +9,7 @@ import {
   loadFactorSeries,
   type LoadFactorSeries,
 } from "@/lib/chart/loadFactor";
+import { heatmapGrid } from "@/lib/chart/seasonality";
 
 function row(
   month: string,
@@ -204,7 +205,7 @@ describe("loadFactorSeries", () => {
 });
 
 describe("loadFactorSeries over the warehouse", () => {
-  it("counts every stateable month of 8V that holds a quarantined filing", async () => {
+  it("counts every stateable month of 8V that holds a quarantined filing, on all three charts", async () => {
     // A second grouping of the same filings: by month alone, with no aircraft type to hide in.
     const asOf = await dataAsOf();
     const filters: [string, string[]][] = [["op_airline_id", ["20333"]]];
@@ -226,6 +227,8 @@ describe("loadFactorSeries over the warehouse", () => {
     expect(expected).toHaveLength(92);
     const rows = await fetchAircraftMix(filters, EARLIEST_MONTH, asOf);
     expect(series(rows).counts.partial).toBe(expected.length);
+    expect(toBands(rows).axis.understated).toHaveLength(expected.length);
+    expect(heatmapGrid(rows)!.counts.understated).toBe(expected.length);
   });
 });
 

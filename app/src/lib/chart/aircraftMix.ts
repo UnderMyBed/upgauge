@@ -39,7 +39,7 @@ export interface MixRow {
   passengers: number | null;
   /** Filings behind this cell that the measures above leave out. A count, so 0 and never NULL,
    * and not implied by the measures: a quarantined filing beside a clean one of the same band
-   * leaves them non-NULL and merely lower. Read by the load-factor chart. */
+   * leaves them non-NULL and merely lower. */
   quarantinedRows: number;
 }
 
@@ -273,16 +273,17 @@ export interface MonthAxis {
    * Measured over pairs the chart draws: 359 such months. They carry zero stateable seats by
    * construction, so breaking them erases nothing. */
   unknowable: string[];
-  /** Months that ARE drawn -- at least one band's height is stateable -- but that also carry at
-   * least one cell whose filings all failed an invariant, so the stack UNDERSTATES them by an
-   * amount nobody can state.
+  /** Months that ARE drawn -- at least one band's height is stateable -- but that also leave out
+   * at least one quarantined filing, so the stack UNDERSTATES them by an amount nobody can state.
+   * Counted from filings, not from NULL cells: a quarantined filing beside a clean one of the
+   * same band leaves the cell non-NULL and merely lower.
    *
-   * These are not broken, and the measurement is why. 423 such months exist over the pairs this
-   * chart draws, and they hold 11,698,531 stateable seats between them -- the worst single month
-   * (LAS-LAX 2024-11) has 297,295 stateable seats across 12 cells with ONE unknowable. Dropping
-   * the month to avoid understating it would erase all of that, and erasing a filing is the same
-   * class of dishonesty as inventing one. Nor is the understatement bounded near zero: 28 of the
-   * 632 rows behind these cells are `load_factor_gt_1` carrying 19,927 filed seats, not
+   * These are not broken, and the measurement is why. 702 such months exist over the pairs this
+   * chart draws, and they hold 14,704,916 stateable seats between them -- the largest single month
+   * (LAS-LAX 2019-03) has 321,837 stateable seats across 12 cells with ONE filing left out.
+   * Dropping the month to avoid understating it would erase all of that, and erasing a filing is
+   * the same class of dishonesty as inventing one. Nor is the understatement bounded near zero:
+   * 151 of the 930 filings left out are `load_factor_gt_1` carrying 112,550 filed seats, not
    * `zero_seats`. So the month is drawn from what CAN be stated and the shortfall is disclosed,
    * which is this project's standing answer to dirt -- surface it, never clamp it. */
   understated: string[];
@@ -310,9 +311,9 @@ export function monthSpan(from: string, to: string): string[] {
  *
  * `filed` is every month with at least one stateable cell -- the months that can be drawn.
  * `unknowable` is every month that was filed and whose every cell is quarantined, and
- * `understated` every drawable month carrying at least one such cell. Both are filtered to the
- * span here rather than by the caller, so a month outside the drawn window is not counted
- * against a window it is not in -- the same rule the unfiled months have always followed. */
+ * `understated` every drawable month leaving out at least one quarantined filing. Both are
+ * filtered to the span here rather than by the caller, so a month outside the drawn window is not
+ * counted against a window it is not in -- the same rule the unfiled months have always followed. */
 function monthAxis(filed: string[], unknowable: string[], understated: string[]): MonthAxis {
   // No filings at all: an empty axis rather than a crash on filed[0]. The renderer never gets
   // here (it states the absence in words below two months), but toBands is exported and a
@@ -446,6 +447,12 @@ function bySeatsDesc(a: TypeTotal, b: TypeTotal): number {
   return b.seats - a.seats || a.code.localeCompare(b.code);
 }
 
+/** Every month holding a quarantined filing, whether or not a clean filing of the same band sits
+ * beside it. A NULL cell is not the test: it finds only the bands that lost every filing. */
+export function quarantinedMonths(rows: readonly MixRow[]): Set<string> {
+  return new Set(rows.filter((r) => r.quarantinedRows > 0).map((r) => r.month));
+}
+
 /** Fold the flat (month, type) rows into stacked-area bands.
  *
  * TWO ORDERINGS, and they are not the same one applied twice. This is the single most
@@ -482,17 +489,15 @@ export function toBands(rows: MixRow[]): {
   // are counted separately below and disclosed separately, because their causes differ.
   const stateable = new Set<string>();
   const filedAtAll = new Set<string>();
-  const hasUnknowableCell = new Set<string>();
   for (const r of rows) {
     filedAtAll.add(r.month);
-    if (r.seats === null) hasUnknowableCell.add(r.month);
-    else stateable.add(r.month);
+    if (r.seats !== null) stateable.add(r.month);
   }
   const months = [...stateable].sort();
   const axis = monthAxis(
     months,
     [...filedAtAll].filter((m) => !stateable.has(m)).sort(),
-    [...hasUnknowableCell].filter((m) => stateable.has(m)).sort(),
+    [...quarantinedMonths(rows)].filter((m) => stateable.has(m)).sort(),
   );
 
   // FOLDED WITH SUM SEMANTICS (lib/nullSum.ts), not `+`: `null + 5` is `5`, so a running total
@@ -534,9 +539,9 @@ export function toBands(rows: MixRow[]): {
     // Inside a drawable month a `null` cell still resolves to 0, and that is deliberate rather
     // than an oversight: the stack is cumulative, so omitting one component at one x would leave
     // every band above it with an uncomputable y and take the whole month down with it. What
-    // that would cost is measured (MonthAxis.understated: 11,698,531 stateable seats over 423
-    // months). The month is drawn from what can be stated and the shortfall is DISCLOSED, on the
-    // chart and in its aria-label -- never silently folded into the "no filings" count.
+    // that would cost is measured (MonthAxis.understated). The month is drawn from what can be
+    // stated and the shortfall is DISCLOSED, on the chart and in its aria-label -- never silently
+    // folded into the "no filings" count.
     series: months.map((month) => ({ month, seats: byMonth.get(month)?.get(t.code) ?? 0 })),
   }));
 

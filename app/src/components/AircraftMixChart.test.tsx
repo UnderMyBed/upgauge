@@ -599,15 +599,34 @@ describe("the chart names WHICH absence each month is", () => {
     const container = chart(partial());
     expect(container.textContent).toContain("1 month understated");
     // The note names the MARK, not just a total: the unstateable cell is painted at zero height
-    // inside a drawn month (a stacked area's y is cumulative, so one band cannot be holed), and
-    // 258 of the 438 such cells belong to a top-five MEMBER band across 87 pairs. A reader
-    // watching a named band flatten can only recover that from this sentence.
-    expect(container.textContent).toContain("drawn at zero height");
+    // inside a drawn month, and 258 of the 438 such cells belong to a top-five MEMBER band across
+    // 87 pairs. A reader watching a named band flatten can only recover that from this sentence.
+    expect(container.textContent).toContain(
+      "A band with no other filing that month is drawn at zero height.",
+    );
     expect(container.textContent).toContain("the stack is lower than the real total");
     expect(svgOf(container).getAttribute("aria-label")).toContain("1 month understated");
     // It is drawn, so it is neither a gap nor a wholly-quarantined month.
     expect(container.textContent).not.toContain("wholly quarantined");
     expect(container.textContent).not.toContain("with no filings");
+  });
+
+  // No band flattens here, so a note saying the quarantined filing's band does would be false.
+  // MUTANT: count only months holding a NULL cell -> no note at all -> red.
+  // MUTANT: restore "is drawn at zero height there, so its band flattens" -> red.
+  it("counts a quarantined filing beside a clean one, without saying its band flattens", () => {
+    const target = FLEET.find((r) => r.month === QUARANTINED_MONTH)!.code;
+    const container = chart(
+      FLEET.map((r) =>
+        r.month === QUARANTINED_MONTH && r.code === target ? { ...r, quarantinedRows: 1 } : r,
+      ),
+    );
+    const note =
+      "1 month understated — a quarantined filing is left out there, so the stack is lower than " +
+      "the real total by an amount that cannot be stated. A band with no other filing that month " +
+      "is drawn at zero height.";
+    expect(container.textContent).toContain(note);
+    expect(svgOf(container).getAttribute("aria-label")).toContain(note);
   });
 
   // THE ISOLATION, and the reason both fixtures exist. Neither sentence may appear on a clean
